@@ -482,10 +482,20 @@ label {
 #pg-log .pg-body { padding-bottom: 140px; }
 .Phase4 { background: rgba(0,102,255,.12); color: #0044AA; }
 [data-dark] .Phase4 { color: #4D94FF; }
-.Phase5 { background: rgba(255,45,45,.12); color: #CC0000; }
-[data-dark] .Phase5 { color: #FF6B6B; }
-.Phase6 { background: rgba(139,0,255,.12); color: #6600CC; }
-[data-dark] .Phase6 { color: #B266FF; }
+.Phase5 { background: rgba(0,184,184,.14); color: #007A7A; }
+[data-dark] .Phase5 { color: #4DD6D6; }
+.Phase6 { background: rgba(255,136,0,.14); color: #B35F00; }
+[data-dark] .Phase6 { color: #FFAA4D; }
+.Phase7 { background: rgba(139,0,255,.12); color: #6600CC; }
+[data-dark] .Phase7 { color: #B266FF; }
+.Phase8 { background: rgba(0,102,255,.12); color: #0044AA; }
+[data-dark] .Phase8 { color: #4D94FF; }
+.Phase9 { background: rgba(0,170,68,.12); color: #007A32; }
+[data-dark] .Phase9 { color: #4DD680; }
+.Phase10 { background: rgba(255,45,45,.12); color: #CC0000; }
+[data-dark] .Phase10 { color: #FF6B6B; }
+.Rehab { background: rgba(0,184,184,.14); color: #007A7A; }
+[data-dark] .Rehab { color: #4DD6D6; }
 
 /* toast */
 .toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%) translateY(20px); background: var(--blk); color: #fff; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: .5px; padding: 10px 18px; border-radius: 30px; box-shadow: 0 8px 24px rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: all .2s; z-index: 400; border: 1.5px solid var(--y); white-space: nowrap; }
@@ -550,18 +560,11 @@ label {
 <!-- FLOATING LOG TIMER -->
 <div class="timer-float" id="timer-float">
   <div class="timer-display" id="float-timer-disp" style="font-size:28px;min-width:66px;">0:00</div>
-  <div style="flex:1;">
-    <div style="display:flex;gap:4px;margin-bottom:5px;overflow-x:auto;flex-wrap:nowrap;">
-      <div class="t-pre" onclick="setTimer(30,this)" style="font-size:11px;padding:4px 7px;">0:30</div>
-      <div class="t-pre" onclick="setTimer(60,this)" style="font-size:11px;padding:4px 7px;">1:00</div>
-      <div class="t-pre" onclick="setTimer(90,this)" style="font-size:11px;padding:4px 7px;">1:30</div>
-      <div class="t-pre" onclick="setTimer(120,this)" style="font-size:11px;padding:4px 7px;">2:00</div>
-      <div class="t-pre" onclick="setTimer(150,this)" style="font-size:11px;padding:4px 7px;">2:30</div>
-      <div class="t-pre" onclick="setTimer(180,this)" style="font-size:11px;padding:4px 7px;">3:00</div>
-    </div>
+  <div style="flex:1;min-width:0;">
+    <div id="float-presets" style="display:flex;gap:4px;margin-bottom:5px;overflow-x:auto;flex-wrap:nowrap;"></div>
     <div style="display:flex;gap:5px;">
       <button class="timer-btn" onclick="startStopTimer()" style="flex:1;font-size:13px;padding:6px 10px;">Start</button>
-      <button class="t-x2" onclick="toggleTimerDouble()" style="padding:6px 9px;border-radius:8px;font-size:12px;font-weight:700;border:1.5px solid var(--border);cursor:pointer;color:var(--text);background:;">x2</button>
+      <button class="t-x2" onclick="cycleTimerReps()" style="padding:6px 9px;border-radius:8px;font-size:12px;font-weight:700;border:1.5px solid var(--border);cursor:pointer;color:var(--text);">x1</button>
       <button class="timer-reset" onclick="resetTimer()" style="font-size:12px;padding:6px 9px;">Reset</button>
     </div>
   </div>
@@ -655,8 +658,8 @@ const MUSCLE_GUESS=[[/calf|calves/i,'Calves'],[/abs|core|crunch|scissor|plank|de
 function guessMuscle(name){for(const[r,m]of MUSCLE_GUESS)if(r.test(name))return m;return'Other';}
 
 // ─── V12 ADDITIONS — plates, warm-up, 1RM, tonnage, readiness, cues, status ──
-const APP_VERSION='V13';
-const APP_BUILD='2026-09-27';
+const APP_VERSION='V14';
+const APP_BUILD='2026-11-29';
 const DEFAULT_PLATES=[25,20,15,10,5,2.5,1.25]; // kg per side, standard Olympic set
 const DEFAULT_BAR=20;
 const UNI_RX=/single-leg|single-arm|bulgarian|unilateral|per leg|per arm|each side|split squat/i;
@@ -748,18 +751,31 @@ applyDark();
 // object here (id, n, name, start, weeks) — nothing else in the app needs to change.
 // Existing start dates are fixed by Bechara. Never recalculate them.
 const PHASES=[
-  {id:'Phase1',n:1,name:'Foundation',start:'2026-01-17',until:'2026-04-06'},
-  {id:'Phase2',n:2,name:'The Build',start:'2026-04-06',weeks:12},
-  {id:'Phase3',n:3,name:'The Peak Phase',start:'2026-06-29',weeks:12},
-  {id:'Phase4',n:4,name:'Shoulder Deload',start:'2026-09-21',weeks:2},
-  {id:'Phase5',n:5,name:'Rotator Cuff Rehab',start:'2026-10-05',weeks:3},
-  {id:'Phase6',n:6,name:'Return to Strength',start:'2026-10-26',weeks:12},
+  {id:'Phase1',n:1,name:'Foundation',start:'2026-01-17'},
+  {id:'Phase2',n:2,name:'The Build',start:'2026-04-06'},
+  {id:'Phase3',n:3,name:'The Peak Phase',start:'2026-06-29'},
+  {id:'Phase4',n:4,name:'Shoulder Deload',start:'2026-09-21'},
+  {id:'Phase5',n:5,name:'Shoulder Rehab',start:'2026-10-20',offDays:[]},
+  // Return to training — coach plan. Stage dates below are the EARLIEST dates; hold / advance / drop back from the Program page.
+  {id:'Phase6',n:6,name:'Return · Stage 1 Re-entry',start:'2026-11-30'},
+  {id:'Phase7',n:7,name:'Return · Stage 2 Pull & Press',start:'2026-12-21'},
+  {id:'Phase8',n:8,name:'Return · Stage 3 Rebuild',start:'2027-01-18'},
+  {id:'Phase9',n:9,name:'Return · Stage 4 Full Return',start:'2027-03-01'},
+  {id:'Phase10',n:10,name:'Peak Build',start:'2027-04-26',weeks:12},
 ];
-PHASES.forEach(p=>{
-  if(!p.until)p.until=addDays(p.start,p.weeks*7);          // exclusive boundary (next phase's Monday)
-  if(!p.weeks)p.weeks=Math.round((new Date(p.until)-new Date(p.start))/(7*864e5));
-  p.end=addDays(p.until,-1);                                 // last calendar day of the phase
-});
+// Every phase ends where the next begins; the last one runs `weeks`. Stage starts can be moved (stageStarts in the profile).
+PHASES.forEach(p=>{p.baseStart=p.start;p.baseWeeks=p.weeks||null;});
+function recomputePhases(){
+  const ov=(pLoad().stageStarts)||{};
+  PHASES.forEach(p=>{p.start=ov[p.id]||p.baseStart;});
+  PHASES.forEach((p,i)=>{
+    const nx=PHASES[i+1];
+    p.until=nx?nx.start:addDays(p.start,(p.baseWeeks||12)*7);
+    p.weeks=Math.max(1,Math.round((new Date(p.until+'T12:00:00')-new Date(p.start+'T12:00:00'))/(7*864e5)));
+    p.end=addDays(p.until,-1);
+  });
+}
+recomputePhases();
 const getPhase=d=>{for(let i=PHASES.length-1;i>=0;i--)if(d>=PHASES[i].start)return PHASES[i].id;return PHASES[0].id;};
 const phaseById=id=>PHASES.find(p=>p.id===id)||PHASES[PHASES.length-1];
 function currentPhase(){return phaseById(getPhase(todayStr()));}   // stays on the last phase after it ends
@@ -767,7 +783,7 @@ function phaseWeek(p=currentPhase(),d=todayStr()){return Math.min(p.weeks,Math.m
 function phaseDaysLeft(p=currentPhase()){return Math.max(0,Math.round((new Date(p.until+'T12:00:00')-new Date(todayStr()+'T12:00:00'))/864e5));}
 function phaseDone(p=currentPhase()){return todayStr()>=p.until;}
 function phasePct(p=currentPhase()){const el=(new Date(todayStr()+'T12:00:00')-new Date(p.start+'T12:00:00'))/864e5;return Math.min(100,Math.max(0,Math.round(el/(p.weeks*7)*100)));}
-const PHASE_COLORS={Phase1:'#AAAAAA',Phase2:'#FFD600',Phase3:'#00AA44',Phase4:'#0066FF',Phase5:'#FF2D2D',Phase6:'#8B00FF'};
+const PHASE_COLORS={Phase1:'#AAAAAA',Phase2:'#FFD600',Phase3:'#00AA44',Phase4:'#0066FF',Phase5:'#00B8B8',Phase6:'#FF8800',Phase7:'#8B00FF',Phase8:'#0066FF',Phase9:'#00AA44',Phase10:'#FF2D2D'};
 const phaseColor=id=>PHASE_COLORS[id]||'#0066FF';
 const heroTitle=n=>{const w=n.split(' ');return w.length>1?w[0]+' <span>'+w.slice(1).join(' ')+'</span>':'<span>'+n+'</span>';};
 // Legacy constants — kept so every existing page keeps working unchanged
@@ -776,26 +792,32 @@ const P3_START=PHASES[2].start,P3_WEEKS=PHASES[2].weeks,P3_END=PHASES[2].until;
 
 // ─── SESSION ROTATION SCHEDULE ────────────────────────────────────────────────
 // A=Push, B=Pull, C=Legs, D=UpperB, E=Mobility
-const SESSION_ORDER=['Push','Pull','Legs','UpperB','Mobility'];
-const OFF_DAYS=[0,3]; // 0=Sunday, 3=Wednesday — rest days
-function isOffDay(d){return OFF_DAYS.includes(new Date(d+'T12:00:00').getDay());}
+const SESSION_ORDER=['Push','Pull','Legs','UpperB','Mobility']; // legacy default
+const OFF_DAYS=[0,3]; // 0=Sunday, 3=Wednesday — rest days (a phase can override with offDays)
+function offDaysFor(d){return phaseById(getPhase(d)).offDays||OFF_DAYS;}
+function isOffDay(d){return offDaysFor(d).includes(new Date(d+'T12:00:00').getDay());}
+const progOf=ph=>PROGS[ph.id]||PROGS.Phase3;
+const progKeysOf=pr=>Object.keys(pr).filter(k=>/^[A-Z]$/.test(k));
+function phaseOrder(ph){const pr=progOf(ph);return pr._order||progKeysOf(pr);}
+function dayLabel(pr,k){return pr[k].label.replace(/^Day [A-Z] — /,'');}
+// Next sessions follow the ACTIVE phase's own order (each day has a key A–F and a type). Crossing into the next phase restarts at its first day.
 function getNextSessions(count=14,startOffset=1){
-  const data=wLoad().filter(w=>w.date>=P2_START&&SESSION_ORDER.includes(w.type)); // 'Other' sessions don't break the rotation
-  const lastType=data.length?data[data.length-1].type:'Mobility';
-  const lastIdx=SESSION_ORDER.indexOf(lastType);
-  const result=[];
-  const today=new Date();
-  let dayOffset=startOffset;
-  let sessionIdx=(lastIdx+1)%SESSION_ORDER.length;
+  const ph=currentPhase(),pr=progOf(ph),order=phaseOrder(ph);
+  const done=wLoad().filter(w=>w.date>=ph.start&&w.type!=='Other'&&(w.dayKey?order.includes(w.dayKey):order.some(k=>pr[k].type===w.type)));
+  let idx=0;
+  if(done.length){const last=done[done.length-1];const li=last.dayKey&&order.includes(last.dayKey)?order.indexOf(last.dayKey):order.findIndex(k=>pr[k].type===last.type);idx=(li+1)%order.length;}
+  const result=[];let curPh=ph,off=startOffset;
   while(result.length<count){
-    const d=new Date(today);d.setDate(d.getDate()+dayOffset);
-    const dateStr=d.toISOString().split('T')[0];
+    const dateStr=addDays(todayStr(),off);
+    const dph=phaseById(getPhase(dateStr));
+    if(dph.id!==curPh.id){curPh=dph;idx=0;}
     if(!isOffDay(dateStr)){
-      result.push({date:dateStr,type:SESSION_ORDER[sessionIdx],isNext:result.length===0});
-      sessionIdx=(sessionIdx+1)%SESSION_ORDER.length;
+      const cpr=progOf(curPh),co=phaseOrder(curPh),k=co[idx%co.length];
+      result.push({date:dateStr,type:cpr[k].type,key:k,label:dayLabel(cpr,k),isNext:result.length===0});
+      idx=(idx+1)%co.length;
     }
-    dayOffset++;
-    if(dayOffset>60)break;
+    off++;
+    if(off>70)break;
   }
   return result;
 }
@@ -847,7 +869,7 @@ const ALT_MAP={
 // ─── ELASTIC BAND & BODYWEIGHT LIBRARY (V13) ─────────────────────────────────
 // Offered in the Log page's exercise picker alongside history and saved
 // templates — ready-made low-equipment options for a deload/travel day.
-const BLANK_SET=()=>({r:'',kg:'',t:'',n:'',rpe:'',kg2:''});
+const BLANK_SET=()=>({r:'',kg:'',t:'',n:'',rpe:'',kg2:'',d:''});
 const BAND_BW_LIBRARY=[
   {name:'Band Bicep Curl',muscle:'Biceps',sets:[{...BLANK_SET(),r:'15'},{...BLANK_SET(),r:'15'},{...BLANK_SET(),r:'15'}]},
   {name:'Band Tricep Pushdown',muscle:'Triceps',sets:[{...BLANK_SET(),r:'15'},{...BLANK_SET(),r:'15'},{...BLANK_SET(),r:'15'}]},
@@ -863,6 +885,107 @@ const BAND_BW_LIBRARY=[
   {name:'Side Plank',muscle:'Core',sets:[{...BLANK_SET(),r:'30s ea.',kg:'BW'},{...BLANK_SET(),r:'30s ea.',kg:'BW'},{...BLANK_SET(),r:'30s ea.',kg:'BW'}]},
   {name:'Bodyweight Dips (bench)',muscle:'Triceps',sets:[{...BLANK_SET(),r:'12',kg:'BW'},{...BLANK_SET(),r:'12',kg:'BW'},{...BLANK_SET(),r:'12',kg:'BW'}]},
 ];
+
+
+// ─── V14: REHAB EXERCISE DIRECTORY + HISTORY (Oct 20 → Nov 29 2026) ─────────
+// r = reps text, d = time per set (seconds; "30–45" is a range as logged)
+const REHAB_EX={
+  IER:{name:'Isometric External Rotation',muscle:'Rehab',sets:5,r:'',d:'30–45'},
+  IIR:{name:'Isometric Internal Rotation',muscle:'Rehab',sets:5,r:'',d:'30–45'},
+  ITP:{name:'Isometric Triceps Press',muscle:'Rehab',sets:5,r:'',d:'30'},
+  SS:{name:'Scapular Setting',muscle:'Rehab',sets:2,r:'10',d:''},
+  SCAP:{name:'Scaption Raise, No Weight',muscle:'Rehab',sets:2,r:'10',d:''},
+  CT:{name:'Chin Tucks',muscle:'Mobility',sets:2,r:'10',d:''},
+  GNR:{name:'Gentle Neck Rotation',muscle:'Mobility',sets:2,r:'8 each way',d:''},
+  TE:{name:'Thoracic Extension',muscle:'Mobility',sets:1,r:'',d:'60–120'},
+  DW:{name:'Low Doorway Chest Stretch',muscle:'Mobility',sets:2,r:'',d:'30'},
+  PS:{name:'Pendulum Swings',muscle:'Mobility',sets:1,r:'',d:'60'},
+  BB:{name:'360° Belly Breathing',muscle:'Mobility',sets:1,r:'',d:'120–180'},
+  BR:{name:'Ball Release: Pec and Upper Back',muscle:'Mobility',sets:1,r:'',d:'60–120'},
+  TOB:{name:'Thoracic Open Book',muscle:'Mobility',sets:1,r:'8 per side',d:''},
+  SLE:{name:'Side-lying External Rotation',muscle:'Rehab',sets:3,r:'10–15',d:''},
+  BER:{name:'Band External Rotation (0–30°)',muscle:'Rehab',sets:3,r:'10–15',d:''},
+  SC90:{name:'Scaption Raise to 90°',muscle:'Rehab',sets:3,r:'10–15',d:''},
+  BRW:{name:'Band Row',muscle:'Rehab',sets:3,r:'10–15',d:''},
+  BPA:{name:'Band Pull-Aparts',muscle:'Rehab',sets:3,r:'10–15',d:''},
+  SWS:{name:'Serratus Wall Slide',muscle:'Rehab',sets:3,r:'10–12',d:''},
+  PY:{name:'Prone Y Raise',muscle:'Rehab',sets:3,r:'10',d:''},
+  PT:{name:'Prone T Raise',muscle:'Rehab',sets:3,r:'10',d:''},
+  TPD:{name:'Triceps Pushdown, Neutral Grip',muscle:'Triceps',sets:3,r:'10–15',d:''},
+  OB:{name:'Oblique / Back Exercises (2 — names not recorded)',muscle:'Core',sets:1,r:'',d:'',note:'Names, sets and reps were not recorded.'},
+};
+// The exercise picker offers every one of these (plus anything logged or in a program).
+const REHAB_LIB=Object.values(REHAB_EX).filter(e=>e.sets>=1&&!e.note).map(e=>({name:e.name,muscle:e.muscle,sets:Array.from({length:e.sets},()=>({...BLANK_SET(),r:e.r,d:e.d}))}));
+
+const P1F='IER IIR ITP SS SCAP CT GNR TE',MA='DW PS BB BR',P2F9='SLE BER SC90 BRW BPA SWS PY PT TPD',P2F8='SLE BER SC90 BRW BPA SWS PY PT';
+// d = date · p = [waking, during exercise, daytime] (null = not recorded) · ex / mob = exercise codes · ph = rehab phase
+const REHAB_HISTORY=[
+  {d:'2026-10-20',p:[6,0,5],ex:P1F,mob:'',ph:1},
+  {d:'2026-10-21',p:[6,1,3],ex:P1F,mob:'',ph:1},
+  {d:'2026-10-22',p:[6,1,2],ex:P1F,mob:'',ph:1},
+  {d:'2026-10-23',p:[6,1,4],ex:P1F,mob:'',ph:1},
+  {d:'2026-10-24',p:[6,1,4],ex:P1F,mob:'',ph:1},
+  {d:'2026-10-25',p:[6,1,4],ex:P1F,mob:'',ph:1},
+  {d:'2026-10-26',p:[5,2,6],ex:P1F,mob:'DW PS BR',ph:1},
+  {d:'2026-10-27',p:[6,2,null],ex:P1F,mob:'TOB PS BR',ph:1},
+  {d:'2026-10-28',p:[3,0,3],ex:P1F,mob:MA,ph:1},
+  {d:'2026-10-29',p:[3,1,4],ex:'IER IIR ITP SS SCAP CT GNR',mob:MA,ph:1},
+  {d:'2026-10-30',p:[3,0,5],ex:P1F,mob:MA,ph:1},
+  {d:'2026-10-31',p:[5,0,5],ex:'IER IIR ITP SS SCAP CT GNR',mob:MA,ph:1},
+  {d:'2026-11-01',p:[2,null,5],ex:'IER IIR ITP SS GNR',mob:MA,ph:1},
+  {d:'2026-11-02',p:[5,0,null],ex:'IER IIR ITP SS SCAP GNR',mob:MA,ph:1},
+  {d:'2026-11-03',p:[3,1,null],ex:'IER IIR SS SCAP',mob:MA,ph:1},
+  {d:'2026-11-04',p:[null,2,4],ex:'',mob:'',ph:1},
+  {d:'2026-11-05',p:[3,null,4],ex:'',mob:'',ph:1},
+  {d:'2026-11-06',p:[2,null,null],ex:'IER IIR',mob:MA,ph:1},
+  {d:'2026-11-07',p:[1,null,null],ex:'IER IIR ITP SS SCAP GNR',mob:MA,ph:1},
+  {d:'2026-11-09',p:[3,1,2],ex:'IER IIR SS OB',mob:MA,ph:1},
+  {d:'2026-11-10',p:[2,1,1],ex:'IER IIR SS SCAP OB',mob:'PS BB BR',ph:1},
+  {d:'2026-11-11',p:[1,0,1],ex:'IER IIR ITP SS GNR OB',mob:MA,ph:1},
+  {d:'2026-11-12',p:[1,null,null],ex:'IER IIR',mob:MA,ph:1},
+  {d:'2026-11-14',p:[1,null,2],ex:'IER IIR ITP',mob:'PS BB BR',ph:1},
+  {d:'2026-11-16',p:[3,0,null],ex:'IER IIR',mob:MA,ph:1},
+  {d:'2026-11-17',p:[2,null,1],ex:'',mob:'',ph:1},
+  {d:'2026-11-18',p:[1,0,1],ex:'IER IIR SS GNR',mob:MA,ph:1},
+  {d:'2026-11-19',p:[3,0,null],ex:'IER IIR SS GNR',mob:MA,ph:1},
+  {d:'2026-11-23',p:[0,0,1],ex:'',mob:'',ph:1},
+  {d:'2026-11-24',p:[1,0,0],ex:P2F9,mob:'',ph:2},
+  {d:'2026-11-25',p:[1,1,null],ex:P2F8,mob:MA,ph:2},
+  {d:'2026-11-27',p:[1,0,null],ex:P2F8,mob:'',ph:2},
+  {d:'2026-11-29',p:[null,null,null],ex:P2F8,mob:'',ph:2},
+];
+function injectRehabHistory(force){
+  const KEY='bsh_rehab_v14';
+  if(!force&&localStorage.getItem(KEY))return 0;
+  const wk=wLoad(),rec=rLoad(),have=new Set(wk.map(w=>w.id));let added=0;
+  REHAB_HISTORY.forEach(r=>{
+    const id='rehab-'+r.d;
+    const codes=(r.ex+' '+r.mob).split(' ').filter(Boolean);
+    if(codes.length&&!have.has(id)){
+      const pn=r.p.map(v=>v==null?'–':v).join(' / ');
+      wk.push({id,date:r.d,time:'',endTime:'',durationMins:null,type:'Rehab',phase:getPhase(r.d),
+        notes:'Rehab Phase '+r.ph+(r.ph===1?' — isometrics, scapular control, neck + thoracic work':' — cuff + scapular strengthening')+'. Shoulder pain (waking / during exercise / daytime): '+pn+'.',
+        recovery:'',
+        exercises:codes.map(c=>{const e=REHAB_EX[c];return{name:e.name,muscle:e.muscle,ssLabel:null,
+          sets:Array.from({length:e.sets},()=>({r:e.r,kg:'',t:'',n:e.note||'',rpe:'',kg2:'',d:e.d}))};})});
+      added++;
+    }
+    if(r.p.some(v=>v!=null)){
+      if(!rec[r.d])rec[r.d]={};
+      if(!rec[r.d].shoulder)rec[r.d].shoulder={w:r.p[0]==null?'':r.p[0],e:r.p[1]==null?'':r.p[1],d:r.p[2]==null?'':r.p[2]};
+    }
+  });
+  wk.sort((a,b)=>a.date.localeCompare(b.date));
+  wSave(wk);rSave(rec);localStorage.setItem(KEY,'1');
+  return added;
+}
+// Re-stamp workout phases against the current PHASES table (dates from Sep 21 onward changed when the phases were re-planned)
+function restampPhases(){
+  const wk=wLoad();let ch=0;
+  wk.forEach(w=>{if(w.date>='2026-09-21'){const p=getPhase(w.date);if(w.phase!==p){w.phase=p;ch++;}}});
+  if(ch)wSave(wk);
+  return ch;
+}
 
 // ─── RECOVERY ITEMS ──────────────────────────────────────────────────────────
 const REC_ITEMS=[
@@ -884,6 +1007,86 @@ const REC_ITEMS=[
 ];
 
 // ─── PROGRAM DATA — phase-keyed. curProg() resolves the active one. ──────────
+// ─── V14 program builders (used by the return-to-training phases below) ─────
+function X(name,muscle,sets,reps,weight,tempo,rest,note,o){
+  o=o||{};
+  const tags=(o.tags||[]).slice();if(o.ss&&!tags.includes('ss'))tags.push('ss');
+  return{name,muscle,sets,reps,weight,tempo,rest,note:note||'',tags,ss:o.ss||null};
+}
+function S1_LEGS_A(){return[
+  X('Goblet Squat','Legs',3,'8–10','Wk1 16 · Wk2 20 · Wk3 24 kg','3-1-1','2 min','Replaces the Smith front squat. Dumbbell at the chest, elbows low. Hack squat if available.'),
+  X('Barbell Deadlift','Hamstrings',3,'6–8','Plates by set — Wk1 50/55/55 · Wk2 55/60/60 · Wk3 60/70/70','2-0-1','3 min','Add the 20 kg bar. C6/C7 protocol. Stop if the back or neck speaks. P3: 65/80/85.',{tags:['crit']}),
+  X('Barbell Hip Thrust','Glutes',3,'12–15','Wk1 25/30/30 · Wk2 30/35/35 · Wk3 30/40/42.5 kg','1-3-1','2 min','Pad the bar. Smith or dumbbell thrust if the shoulder pinches on the bench. P3: 30/42.5/47.5.'),
+  X('Single-Leg Leg Press','Legs',3,'10–12 each','40 / 45 / 50 kg per leg','2-1-2','0→SS','Both legs before resting. P3: 60 kg per leg.',{ss:'Walking Lunges'}),
+  X('Walking Lunges','Legs',3,'20–24 steps','Bodyweight / 10 / 15 kg each hand','2-0-1','90s','Dumbbells at the sides; bodyweight if the grip load pulls on the shoulder. P3: 27.5–30.',{ss:'Single-Leg Leg Press'}),
+  X('Leg Extension','Legs',3,'10','55 / 60 / 65 kg','2-1-2','0→SS','2 s hold at the top. P3: 80–90.',{ss:'Leg Curl'}),
+  X('Leg Curl','Hamstrings',3,'10','55 / 60 / 65 kg','2-1-2','90s','3 s lowering. P3: 75–80.',{ss:'Leg Extension'}),
+  X('Single-Leg Romanian Deadlift','Hamstrings',3,'10 each','Bodyweight / 5 / 7.5 kg each hand','3-1-1','0→SS','Balance first. One dumbbell in the left hand is fine. P3: 12.5 kg.',{ss:'Leg Press Calf Raises'}),
+  X('Leg Press Calf Raises','Calves',4,'20','70 / 80 / 91 kg','2-2-1','90s','Full heel drop, 3 s hold at the stretch. P3: 91–101.',{ss:'Single-Leg Romanian Deadlift'}),
+  X('Abs — 8 min circuit','Abs',1,'8 min','BW','—','—','Crunch, reverse crunch, dead bug, bird dog, leg raise, plank 30 s. No mountain climbers, side-plank dips or hands behind the head.',{tags:['abs']}),
+];}
+function S1_LEGS_B(){return[
+  X('Leg Press (two legs)','Legs',3,'12–15','3 reps in reserve','4-0-1','2 min','The machine tops out at 101 kg, so use the slow lowering to make it hard.'),
+  X('Romanian Deadlift (RDL)','Hamstrings',3,'8–10','40 / 45 / 50 kg','4-1-1','2 min','4 s lowering stays non-negotiable. C6/C7 protocol. P3: 60.',{tags:['crit']}),
+  X('Dumbbell Split Squat (rear foot on a bench)','Legs',3,'10 each','8 / 10 / 12.5 kg each hand','3-1-1','2 min',''),
+  X('Leg Curl','Hamstrings',2,'12','50 / 55 / 60 kg','2-1-2','0→SS','',{ss:'Leg Extension'}),
+  X('Leg Extension','Legs',2,'12','50 / 55 / 60 kg','2-1-2','90s','',{ss:'Leg Curl'}),
+  X('Dead Bug','Core',3,'10 each','BW','slow','0→SS','',{ss:'Suitcase Carry'}),
+  X('Suitcase Carry','Core',3,'20 m each','12 / 17.5 / 22.5 kg','—','60s','Stand tall and resist the lean. P3: 22.5.',{ss:'Dead Bug'}),
+  X('Abs — Plank circuit','Abs',3,'rounds','BW','—','30s','Plank 30–45 s · knee side plank 20 s each · Pallof hold 10 s each.',{tags:['abs']}),
+];}
+function S1_REHAB_ACC(){return[
+  X('Side-lying External Rotation','Rehab',3,'10–15','light DB','3 s lowering','60s','Block 1 — rehab Phase 2.'),
+  X('Band External Rotation (0–30°)','Rehab',3,'10–15','band','3 s lowering','60s','Towel roll at the side.'),
+  X('Scaption Raise to 90°','Rehab',3,'10–15','light / none','3 s lowering','60s','Thumb up, never above 90°.'),
+  X('Band Row','Rehab',3,'10–15','band','3 s lowering','60s','Neutral grip.'),
+  X('Band Pull-Aparts','Rehab',3,'10–15','light band','controlled','60s',''),
+  X('Serratus Wall Slide','Rehab',3,'10–12','BW','slow','60s',''),
+  X('Prone Y Raise','Rehab',3,'10','light','slow','60s',''),
+  X('Prone T Raise','Rehab',3,'10','light','slow','60s',''),
+  X('Triceps Pushdown, Neutral Grip','Triceps',3,'10–15','light','2-0-1','60s','Elbows pinned.'),
+  X('EZ Bar Curl','Biceps',3,'10–12','12.5 / 15 / 17.5 kg','3-0-1','0→SS','Block 2 — accessories. P3: 25–30.',{ss:'Incline-Bench Rear Delt Fly'}),
+  X('Incline-Bench Rear Delt Fly','Shoulders',3,'12–15','2.5 / 3.5 / 3.5 kg each','2-2-1','90s','Chest supported. Stop if the back of the shoulder fires.',{ss:'EZ Bar Curl'}),
+  X('Hammer Curl','Biceps',3,'10–12','7.5 / 7.5 / 10 kg each','3-0-1','90s','Neutral grip.'),
+  X('Pallof Press','Core',3,'12 each','7 / 9 / 11 kg','hold 2s','90s','Arms in front only. P3: 14 kg.'),
+];}
+function S1_MOB(){return[
+  X('Box Breathing','Mobility',8,'rounds','—','4-4-4-4','—','4 in · 4 hold · 4 out · 4 hold.'),
+  X('Chin Tucks','Mobility',3,'10 × 5s hold','—','hold 5s','20s','C-SPINE FIRST.',{tags:['crit']}),
+  X('Neck Lateral Stretch','Mobility',2,'30s each side','—','—','—','Gravity only.',{tags:['crit']}),
+  X('Cat-Cow + Thread-Needle','Mobility',2,'10 + 6 each','—','with breath','—','Small range.'),
+  X('90/90 Hip Switches','Mobility',2,'8 switches each way','—','controlled','—',''),
+  X('Ankle Dorsiflexion Rock','Mobility',2,'10 each side','—','slow','—',''),
+  X('Frog Stretch','Mobility',1,'90s','—','—','—',''),
+  X('Deep Squat + Prying','Mobility',1,'3 min','—','—','—',''),
+  X("World's Greatest Stretch",'Mobility',2,'5 each side','—','slow','—','Top arm within a pain-free range.'),
+  X('Band Pull-Aparts','Mobility',3,'20','Light band','controlled','20s','Scapular retraction.'),
+  X('Band Face Pull','Mobility',3,'15','Band','2-1-2','20s','Elbows at 45°.',{tags:['crit']}),
+  X('Glute Bridge March','Mobility',2,'10 each leg','—','controlled','30s',''),
+  X('Wrist CARs + Circles','Mobility',1,'10 each direction','—','—','—',''),
+  X('Supine Spinal Twist','Mobility',1,'90s each side','—','—','—',''),
+  X('Thoracic Open Book','Mobility',1,'8 per side','—','slow','—','Added from rehab.'),
+  X('Pendulum Swings','Mobility',1,'1 min','—','passive','—','Added from rehab.'),
+  X('360° Belly Breathing','Mobility',1,'2–3 min','—','slow','—','Added from rehab.'),
+  X('Ball Release: Pec and Upper Back','Mobility',1,'1–2 min per spot','—','—','—','Added from rehab.'),
+];}
+function S2_MOB(){return[
+  X('Band External Rotation (0–30°)','Rehab',2,'10–15','band','3 s lowering','45s','Cuff prehab.'),
+  X('Band Pull-Aparts','Rehab',2,'10–15','light band','controlled','45s','Cuff prehab.'),
+  X('Serratus Wall Slide','Rehab',2,'10–12','BW','slow','45s','Cuff prehab.'),
+  X('Prone Y Raise','Rehab',2,'10','light','slow','45s','Cuff prehab.'),
+  X('Prone T Raise','Rehab',2,'10','light','slow','45s','Cuff prehab.'),
+].concat(S1_MOB().filter(e=>!/Band Pull-Aparts/.test(e.name)));}
+// Stage 2 legs: same structure as Stage 1, ~+5% a week from the Stage 1 wk-3 load, week 4 = 70%
+function S2_LEGS(list){return list.map(e=>{
+  const o=Object.assign({},e);
+  if(/Abs|Plank/.test(e.name))return o;
+  o.weight='Start from your Stage 1 wk-3 load · +5% a week · wk 4 = 70% (one set fewer)';
+  if(/Deadlift|RDL/.test(e.name))o.note=(e.note||'')+' Stays under the 70% line until Stage 3.';
+  if(/Goblet/.test(e.name))o.note=(e.note||'')+' Test the Smith front squat with straps (empty bar) as a first trial.';
+  if(/Single-Leg Romanian/.test(e.name))o.note=(e.note||'')+' First return to one dumbbell.';
+  return o;});}
+
 const PROGS={
  Phase3:{
   A:{label:'Day A — Push',type:'Push',
@@ -1034,99 +1237,212 @@ const PROGS={
     ]},
  },
 
- // ─── PHASE 5 — Rotator Cuff Rehab Protocol (2–3 wks). Transcribed from your
- // physio-approved plan (REHAB ROTATOR CUFF.pdf). All dynamic shoulder loading
- // replaced with isometrics; Leg day untouched; Day C's "Bulgarian Split Squat"
- // in the source PDF was reconciled to Single-Leg Leg Press — that's what your
- // real Phase 3 leg day actually uses, and the PDF's own intent was "keep leg
- // day exactly as-is."
+ // ═══ V14: Return-to-training programs — transcribed from the rehab coach plan (Return-to-Training-Plan.md, 29 Nov 2026) ═══
+ // Phase 5  = the rehab block he actually ran (Oct 20 – Nov 30).
+ // Phase 6-9 = coach Stages 1-4. Stage dates are EARLIEST dates; unlock is test-gated (see Shoulder Status card).
+ // Phase 10 = the earlier "Return to Strength" build, kept for after Stage 4.
+ // Anything marked "(extrapolated)" is not in the coach table — confirm with the coach.
  Phase5:{
-  A:{label:'Day A — Max-Strength Isometrics & Core',type:'Push',
-    warmup:'Band pull-aparts 3×20 · Wall slides 2×10 · Thoracic rotation 8 each · 8 min',
+  _order:['A'],
+  A:{label:'Day A — Rehab Session (Phase 2 strengthening)',type:'Rehab',
+    warmup:'Effort 5–6 / 10 · 3 s lowering · pain 3 or below during the session · stop an exercise above 5',
     exercises:[
-      {name:'Isometric DB Chest Squeeze',muscle:'Chest',sets:4,reps:'20 sec max squeeze',weight:'heavy DBs',tempo:'Static',rest:'2 min',note:'REHAB. Lie flat on floor, press dumbbells tightly together with arms locked straight over chest. Squeeze with 100% effort — strength stimulus with zero range of motion.',tags:['new'],ss:null},
-      {name:'Neutral-Grip DB Floor Press',muscle:'Chest',sets:3,reps:'6–8',weight:'moderate — start light',tempo:'3-1-1',rest:'90s',note:'REHAB. Palms face each other, the floor blocks the deep/painful part of the shoulder stretch. Immediately stop if any shoulder pinch is felt.',tags:['new','crit'],ss:null},
-      {name:'90-Degree Bar Pushdowns',muscle:'Triceps',sets:4,reps:'30–45 sec hold',weight:'—',tempo:'Static',rest:'60s',note:'REHAB. Stand at a fixed bar, elbows at 90°, forcefully push down using raw tricep contraction — isometric, no shoulder flexion.',tags:['new'],ss:null},
-      {name:'Pallof Press (Static Hold)',muscle:'Core',sets:4,reps:'40–60 sec hold',weight:'—',tempo:'Static',rest:'60s',note:'Press cable/band straight out to center and hold static. Heavy trunk stabilization.',tags:[],ss:null},
-      {name:'Dead Bug (Weighted)',muscle:'Core',sets:3,reps:'12–15 ea.',weight:'light plate',tempo:'Slow',rest:'60s',note:'Hold a light plate static over your chest while moving your legs fluidly.',tags:[],ss:null},
-      {name:'Stir-the-Pot (Plank on Ball)',muscle:'Core',sets:3,reps:'10 circles ea.',weight:'—',tempo:'—',rest:'60s',note:'REHAB. Plank forearms on a stability ball, small controlled circles.',tags:['new'],ss:null},
-      {name:'Abs — 6P Circuit',muscle:'Abs',sets:1,reps:'6–8 min',weight:'BW',tempo:'—',rest:'—',note:'Floor-based crunches, reverse crunches, bicycle.',tags:['abs'],ss:null},
-      {name:'Sleeper Stretch',muscle:'Mobility',sets:3,reps:'30s hold',weight:'—',tempo:'passive',rest:'—',note:'REHAB FINISHER — do at the end of the session.',tags:['new'],ss:null},
-      {name:'Pectoralis Minor Doorway Stretch',muscle:'Mobility',sets:3,reps:'45s hold',weight:'—',tempo:'passive',rest:'—',note:'REHAB FINISHER — do at the end of the session.',tags:['new'],ss:null},
+      X('Side-lying External Rotation','Rehab',3,'10–15','light DB','3 s lowering','60s','Rehab Phase 2.'),
+      X('Band External Rotation (0–30°)','Rehab',3,'10–15','band','3 s lowering','60s','Towel roll at the side.'),
+      X('Scaption Raise to 90°','Rehab',3,'10–15','light / none','3 s lowering','60s','Thumb up, never above 90°.'),
+      X('Band Row','Rehab',3,'10–15','band','3 s lowering','60s','Neutral grip.'),
+      X('Band Pull-Aparts','Rehab',3,'10–15','light band','controlled','60s',''),
+      X('Serratus Wall Slide','Rehab',3,'10–12','BW','slow','60s',''),
+      X('Prone Y Raise','Rehab',3,'10','light','slow','60s','Light.'),
+      X('Prone T Raise','Rehab',3,'10','light','slow','60s','Light.'),
+      X('Triceps Pushdown, Neutral Grip','Triceps',3,'10–15','light','2-0-1','60s','Elbows pinned.'),
     ]},
-  B:{label:'Day B — Isometric Pulling & Core',type:'Pull',
-    warmup:'Band pull-aparts 2×15 · Chin tucks 3×10',
+  B:{label:'Day B — Rehab Phase 1 (isometrics & neck)',type:'Rehab',
+    warmup:'Done Oct 20 – Nov 23 (25 days). Kept here for flare days — drop back to this if the shoulder bites.',
     exercises:[
-      {name:'Overloaded Isometric Chin Hold',muscle:'Back',sets:4,reps:'15–25 sec hold',weight:'BW (add light load only if pain-free)',tempo:'Static',rest:'3 min',note:'REHAB. Jump to the top of a neutral-grip chin-up, statically fight gravity to failure.',tags:['new'],ss:null},
-      {name:'Isometric Cable Row Hold',muscle:'Back',sets:4,reps:'30–45 sec hold',weight:'moderate',tempo:'Static',rest:'2 min',note:'REHAB. Pull cable handle to belly, pinch shoulder blades hard together, hold at peak contraction.',tags:['new'],ss:null},
-      {name:'Static Barbell Shrug Holds',muscle:'Back',sets:3,reps:'30 sec hold',weight:'heavy',tempo:'Static',rest:'90s',note:'REHAB. Hold a heavy barbell with arms locked straight, shrug up and lock at the top.',tags:['new'],ss:null},
-      {name:'Romanian Deadlift (RDL)',muscle:'Hamstrings',sets:4,reps:'10',weight:'60kg (your P3 number)',tempo:'4-1-1',rest:'2 min',note:'Unchanged. Arms completely straight down — zero active shoulder pulling.',tags:[],ss:null},
-      {name:'EZ Bar Curl',muscle:'Biceps',sets:3,reps:'10',weight:'25–30 (your P3 number)',tempo:'3-0-1',rest:'90s',note:'Unchanged. Upper arms pinned to ribs. Stop immediately if long-head tricep or delt strains.',tags:[],ss:null},
-      {name:'Ab Wheel Rollouts',muscle:'Core',sets:3,reps:'10–12',weight:'—',tempo:'Controlled',rest:'60s',note:'REHAB. Only roll out as far as your shoulders can stay locked.',tags:['new'],ss:null},
-      {name:'Hanging Knee Raises',muscle:'Core',sets:3,reps:'12–15',weight:'BW',tempo:'Controlled',rest:'60s',note:'REHAB. Pull knees to chest using lower abs.',tags:['new'],ss:null},
-      {name:'Abs 8min',muscle:'Abs',sets:1,reps:'8 min',weight:'BW',tempo:'—',rest:'—',note:'Circuit.',tags:['abs'],ss:null},
+      X('Isometric External Rotation','Rehab',5,'30–45 s hold','—','static','—','',{}),
+      X('Isometric Internal Rotation','Rehab',5,'30–45 s hold','—','static','—','',{}),
+      X('Isometric Triceps Press','Rehab',5,'30 s hold','—','static','—','',{}),
+      X('Scapular Setting','Rehab',2,'10','—','slow','—','',{}),
+      X('Scaption Raise, No Weight','Rehab',2,'10','none','slow','—','',{}),
+      X('Chin Tucks','Mobility',2,'10','—','hold','—','',{tags:['crit']}),
+      X('Gentle Neck Rotation','Mobility',2,'8 each way','—','slow','—','',{}),
+      X('Thoracic Extension','Mobility',1,'1–2 min','—','—','—','',{}),
     ]},
-  C:{label:'Day C — Legs (Unchanged)',type:'Legs',
-    warmup:'Couch stretch 60s ea. · Single-leg glute bridge 2×10 ea. · Clamshells 2×15 · Cat-cow 10',
+  C:{label:'Day C — Daily Mobility & Release',type:'Rehab',
+    warmup:'Anytime — daily.',
     exercises:[
-      {name:'Smith Machine Front Squat',muscle:'Legs',sets:4,reps:'8–9',weight:'95kg',tempo:'3-1-1',rest:'3 min',note:'100% unchanged — cross-grip setup keeps arms folded safely, legs are not part of the injury.',tags:[],ss:null},
-      {name:'Barbell Deadlift',muscle:'Hamstrings',sets:3,reps:'8',weight:'85kg plates',tempo:'2-0-1',rest:'3 min',note:'Unchanged. Keep shoulder blades locked — do not let the weight yank the shoulders.',tags:[],ss:null},
-      {name:'Barbell Hip Thrust',muscle:'Glutes',sets:4,reps:'10–20',weight:'47.5kg',tempo:'1-3-1',rest:'2 min',note:'Unchanged. Zero upper-body movement.',tags:[],ss:null},
-      {name:'Single-Leg Leg Press',muscle:'Legs',sets:3,reps:'10–12 ea.',weight:'60kg per leg',tempo:'2-1-2',rest:'0→SS',note:'Unchanged.',tags:['ss'],ss:'Walking Lunges'},
-      {name:'Walking Lunges',muscle:'Legs',sets:3,reps:'22–24',weight:'27.5–30',tempo:'2-0-1',rest:'90s',note:'SS with Single-Leg Press. Unchanged.',tags:['ss'],ss:'Single-Leg Leg Press'},
-      {name:'Leg Extension',muscle:'Legs',sets:3,reps:'8–9',weight:'80–90',tempo:'2-1-2',rest:'0→SS',note:'SS with Leg Curl. Unchanged, 1s hold at peak.',tags:['ss'],ss:'Leg Curl'},
-      {name:'Leg Curl',muscle:'Hamstrings',sets:3,reps:'8–9',weight:'75–80',tempo:'2-1-2',rest:'90s',note:'SS with Leg Extension. Full stretch at bottom.',tags:['ss'],ss:'Leg Extension'},
-      {name:'Leg Press Calf Raises',muscle:'Calves',sets:3,reps:'20',weight:'91–101',tempo:'2-2-1',rest:'90s',note:'Unchanged. Isolated calf loading.',tags:[],ss:null},
-    ]},
-  D:{label:'Day D — Stability, Arms & Core',type:'UpperB',
-    warmup:'Pendulum arm swings 20 each · Thoracic Chair Extensions 3×15 · Radial Nerve Glides 3×15 (dynamic)',
-    exercises:[
-      {name:'Isometric Chin-Up Hold',muscle:'Back',sets:3,reps:'Max time',weight:'BW',tempo:'Static',rest:'2 min',note:'REHAB. Neutral grip, hold at the top contraction point with a timer.',tags:['new'],ss:null},
-      {name:'Isometric Cable Row Hold',muscle:'Back',sets:3,reps:'30–45 sec hold',weight:'moderate',tempo:'Static',rest:'2 min',note:'REHAB. Seated row hold at peak contraction, squeeze scapula firmly together.',tags:['new'],ss:null},
-      {name:'Hammer Curl',muscle:'Biceps',sets:3,reps:'12',weight:'unchanged',tempo:'3-0-1',rest:'90s',note:'Unchanged. Neutral grip, elbows tucked tightly to sides.',tags:[],ss:null},
-      {name:'Rope Cable Pushdowns',muscle:'Triceps',sets:3,reps:'12–15',weight:'unchanged',tempo:'2-0-1',rest:'90s',note:'Unchanged. Split rope at bottom. COACH CHECKPOINT: only execute if 100% pain-free.',tags:['crit'],ss:null},
-      {name:'RKC Plank (Hardstyle)',muscle:'Core',sets:3,reps:'20–30s squeeze',weight:'—',tempo:'Static',rest:'45s',note:'REHAB. Standard plank, aggressively pull elbows toward toes for max core tension.',tags:['new'],ss:null},
-      {name:'Russian Twists (Unweighted)',muscle:'Core',sets:3,reps:'20 total',weight:'BW',tempo:'Controlled',rest:'45s',note:'Seated trunk rotation, obliques. Shoulders relaxed.',tags:[],ss:null},
-      {name:'Plank Circuit',muscle:'Abs',sets:3,reps:'5–7 min',weight:'—',tempo:'Static',rest:'—',note:'Standard plank + side planks. Zero shoulder movement.',tags:['abs'],ss:null},
-    ]},
-  E:{label:'Day E — Mobility + Shoulder Release',type:'Mobility',
-    warmup:'Box breathing 5 min. C-spine check before anything.',
-    exercises:[
-      {name:'Pendulum Swings',muscle:'Mobility',sets:1,reps:'2 min',weight:'—',tempo:'passive',rest:'—',note:'Morning + evening, not just training days. Zero deltoid activation.',tags:['crit'],ss:null},
-      {name:'Passive Table Slides',muscle:'Mobility',sets:3,reps:'10 slides',weight:'—',tempo:'passive',rest:'—',note:'Body weight does the work, arm stays relaxed throughout.',tags:['crit'],ss:null},
-      {name:'Doorframe Decompression',muscle:'Mobility',sets:3,reps:'20–30s hold',weight:'—',tempo:'passive',rest:'—',note:'Entirely comfortable, never forced.',tags:['crit'],ss:null},
-      {name:'Box Breathing',muscle:'Mobility',sets:8,reps:'rounds',weight:'—',tempo:'4-4-4-4',rest:'—',note:'4 in · 4 hold · 4 out · 4 hold.',tags:[],ss:null},
-      {name:'Chin Tucks',muscle:'Mobility',sets:3,reps:'10 × 5s hold',weight:'—',tempo:'hold 5s',rest:'20s',note:'C-SPINE FIRST.',tags:['crit'],ss:null},
-      {name:'Neck Lateral Stretch',muscle:'Mobility',sets:2,reps:'30s each side',weight:'—',tempo:'—',rest:'—',note:'Gravity only.',tags:['crit'],ss:null},
-      {name:'Cat-Cow + Thread-Needle',muscle:'Mobility',sets:2,reps:'10 + 6 each',weight:'—',tempo:'with breath',rest:'—',note:'Thoracic + lower back.',tags:[],ss:null},
-      {name:'90/90 Hip Switches',muscle:'Mobility',sets:2,reps:'8 switches each way',weight:'—',tempo:'controlled',rest:'—',note:'Active hip rotation.',tags:[],ss:null},
-      {name:'Frog Stretch',muscle:'Mobility',sets:1,reps:'90s',weight:'—',tempo:'—',rest:'—',note:'Adductor opener.',tags:[],ss:null},
-      {name:'Band Face Pull',muscle:'Mobility',sets:3,reps:'15',weight:'Light band only',tempo:'2-1-2',rest:'20s',note:'Elbows HIGH and WIDE. Light tension — therapeutic for the cuff.',tags:['crit'],ss:null},
-      {name:'Supine Spinal Twist',muscle:'Mobility',sets:1,reps:'90s each side',weight:'—',tempo:'—',rest:'—',note:'Close out.',tags:[],ss:null},
-      {name:'Jefferson Curl',muscle:'Mobility',sets:3,reps:'5',weight:'5–10kg or BW',tempo:'very slow',rest:'30s',note:'C6/C7 spinal care, continues every phase.',tags:['crit'],ss:null},
+      X('Low Doorway Chest Stretch','Mobility',2,'30 s hold','—','passive','—','',{}),
+      X('Pendulum Swings','Mobility',1,'1 min','—','passive','—','Arm hangs dead — zero deltoid.',{}),
+      X('360° Belly Breathing','Mobility',1,'2–3 min','—','slow','—','',{}),
+      X('Ball Release: Pec and Upper Back','Mobility',1,'1–2 min per spot','—','—','—','',{}),
+      X('Thoracic Open Book','Mobility',1,'8 per side','—','slow','—','',{}),
     ]},
  },
 
- // ─── PHASE 6 — Return to Strength: full rebuild on Phase 3's proven structure.
- // Chest Press & Shoulder Press restart light with a pain-free checkpoint rule
- // instead of resuming at the stuck P3 number. Landmine Press added as a
- // scapular-plane alternative — shoulder-friendlier angle than flat/overhead
- // pressing, same push-pattern muscles. Front Squat and Lat Pulldown (both
- // genuine multi-week plateaus, unrelated to the shoulder) get a wave-load
- // reset instead of repeating "+2.5kg when clean" indefinitely. Stale P3
- // slots that had not actually been trained in 6+ weeks (EZ Bar Skull
- // Crusher, Close-Grip Press) are dropped rather than carried forward blind.
+ // ─── Stage 1 — Re-entry (Nov 30 → Dec 20 earliest). Legs ~70% of P3, rehab + arms, no loaded overhead. ───
  Phase6:{
+  _order:['A','B','C','D','E'],
+  A:{label:'Day A — Legs A (Mon)',type:'Legs',warmup:'Couch stretch 60 s each · single-leg glute bridge 2×10 each · clamshells 2×15 · cat-cow 10 · 10 min',exercises:S1_LEGS_A()},
+  B:{label:'Day B — Shoulder Rehab + Upper Accessories (Tue)',type:'Rehab',warmup:'Block 1 = rehab Phase 2 session (~25 min): effort 5–6 / 10, 3 s lowering, pain 3 or below. Block 2 = accessories (~25 min). Add-ons live on tab F.',exercises:S1_REHAB_ACC()},
+  C:{label:'Day C — Legs B (Thu)',type:'Legs',warmup:'Couch stretch 60 s each · single-leg glute bridge 2×10 each · clamshells 2×15 · cat-cow 10 · 10 min',exercises:S1_LEGS_B()},
+  D:{label:'Day D — Mobility, bridge version (Fri)',type:'Mobility',warmup:'Held until later: banded shoulder dislocates (Stage 3) · inchworm to plank (Stage 2) · Jefferson curl (until a physio clears neck + lower back) · scorpion stretch unless the range stays small and pain-free.',exercises:S1_MOB()},
+  E:{label:'Day E — Shoulder Rehab + Upper Accessories (Sat)',type:'Rehab',warmup:'Same as Tuesday. Next-morning rule: waking pain 2+ points above your 7-day baseline = repeat last week’s loads, no progression.',exercises:S1_REHAB_ACC()},
+  F:{label:'Add-ons (test-gated)',type:'Rehab',warmup:'Only after the 3 gate tests are all 3/10 or below, right vs left. Add ONE exercise at a time, 3–4 days apart. Start 2 sets at ~50% of P3 load, 2–3 reps in reserve, 3 s lowering. Pass = pain 3 or below during, settles within 24 h, next morning no more than 1 above baseline. Two passes in a row → add the 3rd set OR ~5–10% load, never both. Fail → drop it, retry in 2 weeks lighter. Max 2 new upper exercises active, ~8 added sets / week.',exercises:[
+      X('Chest-Supported Row','Back',2,'10–12','~50% of P3','3 s lowering','90s','Week 1. Neutral grip, elbows ~45°.'),
+      X('Cable Seated Row','Back',2,'10–12','~50% of P3 (≈47 kg)','2-1-2','90s','Week 1. Neutral grip.'),
+      X('Single-Arm Supported DB Row','Back',2,'10–12','light','2-1-2','90s','Week 2. Then the third set.'),
+      X('Neutral-Grip DB Floor Press','Chest',2,'10','10 kg each','3-1-1','90s','Week 2. Floor stops the deep range.'),
+      X('Standing Cable Press (chest height, short range)','Chest',2,'10','light','3-1-1','90s','Week 2.'),
+      X('Triceps Rope Pushdown','Triceps',3,'12','light, neutral grip','2-1-2','90s','Week 2: 3 sets.'),
+    ]},
+ },
+
+ // ─── Stage 2 — Pull & press (Dec 21 → Jan 17 earliest). Overhead/vertical on Tue + Thu only. Week 4 = deload (~70%, one set fewer). ───
+ Phase7:{
+  _order:['A','B','C','D','E'],
+  A:{label:'Day A — Legs A (Mon)',type:'Legs',warmup:'Couch stretch 60 s each · single-leg glute bridge 2×10 each · clamshells 2×15 · cat-cow 10 · 10 min. Add ~5% a week; wk 4 = 70%.',exercises:S2_LEGS(S1_LEGS_A())},
+  B:{label:'Day B — Pull (Tue)',type:'Pull',warmup:'10-min rehab warm-up: band external rotation · band pull-aparts · serratus wall slide · prone Y and T, 2 sets each. Loads read Wk1 / Wk2 / Wk3 / Wk4 (deload).',exercises:[
+      X('Neutral-Grip Lat Pulldown','Back',4,'8–10','Wk1 40 · Wk2 45 · Wk3 50 · Wk4 40 kg','3-1-1','2 min','Stop the bar at the chin. 2 reps in reserve, no failure. P3: 55 plus assisted wide pull-ups.'),
+      X('Cable Seated Row','Back',3,'10–12','Wk1 40 · Wk2 45 · Wk3 50 · Wk4 40 kg','2-1-2','0→SS','Neutral grip. Stay tall; no shrugging. P3: 55.',{ss:'Romanian Deadlift (RDL)'}),
+      X('Romanian Deadlift (RDL)','Hamstrings',3,'8','Wk1 45 · Wk2 50 · Wk3 55 · Wk4 45 kg','4-1-1','2 min','Pairs with the row. C6/C7 protocol.',{ss:'Cable Seated Row',tags:['crit']}),
+      X('Chest-Supported Row','Back',3,'10–12','Wk1 20 · Wk2 22.5 · Wk3 25 · Wk4 20 kg each','2-1-2','0→SS','Elbows ~45°, not flared.',{ss:'Cable Face Pull'}),
+      X('Cable Face Pull','Shoulders',3,'15','light','2-1-2','90s','Rope to the chin. Elbows low (45°) until Stage 3.',{ss:'Chest-Supported Row',tags:['crit']}),
+      X('EZ Bar Curl','Biceps',3,'10–12','Wk1 17.5 · Wk2 20 · Wk3 22.5 · Wk4 17.5 kg','3-0-1','90s','P3: 25–30.'),
+      X('Rear Delt Cable Fly','Shoulders',3,'12–15','Wk1 5 · Wk2 6 · Wk3 7 · Wk4 5 kg','2-1-2','0→SS','Stop if the back of the shoulder fires.',{ss:'Cable External Rotation'}),
+      X('Cable External Rotation','Shoulders',3,'12','Wk1 2 · Wk2 3 · Wk3 3 · Wk4 2 kg','3-0-1','60s','0–30° of abduction.',{ss:'Rear Delt Cable Fly',tags:['crit']}),
+      X('Abs — 8 min circuit','Abs',1,'8 min','BW','—','—','Crunch, reverse crunch, dead bug, bird dog, leg raise, plank 30 s. No mountain climbers, side-plank dips or hands behind the head.',{tags:['abs']}),
+    ]},
+  C:{label:'Day C — Upper B (Thu)',type:'UpperB',warmup:'10-min rehab warm-up (as Tuesday). Legs B moves to Saturday, so Thursday is upper body only.',exercises:[
+      X('30° Incline DB Press (neutral grip)','Chest',3,'8–10','Wk1 10 · Wk2 12.5 · Wk3 15 · Wk4 10 kg each','3-1-1','0→SS','Elbows ~45°. P3 incline: 22.5. Stop at 4/10 pain.',{ss:'Neutral-Grip Lat Pulldown',tags:['crit']}),
+      X('Neutral-Grip Lat Pulldown','Back',3,'10','Wk1 35 · Wk2 40 · Wk3 45 · Wk4 35 kg','3-1-1','2 min','Lighter than Tuesday. Skip it if Tuesday’s pulling left the shoulder sore.',{ss:'30° Incline DB Press (neutral grip)'}),
+      X('Landmine Press','Shoulders',3,'8–10 each','Bar only · +2.5 · +5 · bar only, per side','2-1-2','0→SS','Half-kneeling; arc stays below eye level.',{ss:'Scaption Raise to 90°',tags:['crit']}),
+      X('Scaption Raise to 90°','Shoulders',3,'12','Wk1 1 · Wk2 1.5 · Wk3 2 · Wk4 1 kg each','3-0-1','90s','Thumbs up, never above 90°.',{ss:'Landmine Press'}),
+      X('Preacher Curl','Biceps',3,'10–12','Wk1 15 · Wk2 17.5 · Wk3 20 · Wk4 15 kg','3-1-1','90s',''),
+      X('Triceps Rope Pushdown','Triceps',3,'12','Wk1 15 · Wk2 17.5 · Wk3 20 · Wk4 15 kg','2-1-2','0→SS','Elbows pinned, neutral grip.',{ss:'EZ Bar Skull Crusher'}),
+      X('EZ Bar Skull Crusher','Triceps',2,'12','Wk1 10 · Wk2 12.5 · Wk3 15 · Wk4 10 kg','3-0-1','90s','Light. Stop at once if the triceps or elbow fires. Optional in week 1. P3: 25–30.',{ss:'Triceps Rope Pushdown'}),
+      X('Dead Bug','Core',3,'10 each','BW','slow','0→SS','',{ss:'Suitcase Carry'}),
+      X('Suitcase Carry','Core',3,'20 m each','Wk1 20 · Wk2 22.5 · Wk3 22.5 · Wk4 17.5 kg','—','60s','',{ss:'Dead Bug'}),
+      X('Abs — Plank circuit','Abs',3,'rounds','BW','—','30s','Plank 30–45 s · knee side plank 20 s each · Pallof hold 10 s each.',{tags:['abs']}),
+    ]},
+  D:{label:'Day D — Mobility + Cuff Prehab (Fri)',type:'Mobility',warmup:'Cuff prehab first (2 sets each), then the Stage 1 mobility list.',exercises:S2_MOB()},
+  E:{label:'Day E — Legs B (Sat)',type:'Legs',warmup:'Couch stretch 60 s each · single-leg glute bridge 2×10 each · clamshells 2×15 · cat-cow 10. Add ~5% a week; wk 4 = 70%. Deadlift / RDL stay under the 70% line until Stage 3.',exercises:S2_LEGS(S1_LEGS_B())},
+ },
+
+ // ─── Stage 3 — Rebuild the split (Jan 18 → Feb 28 earliest). Each P3 day back in modified form; overhead on 2 days (Tue + Fri); no day carries both. Deload every 4th week (~70%). ───
+ Phase8:{
+  _order:['A','B','C','D','E'],
+  A:{label:'Day A — Push (Mon)',type:'Push',warmup:'10-min rehab warm-up: band external rotation · band pull-aparts · serratus wall slide · prone Y and T. NO overhead work on Monday.',exercises:[
+      X('Neutral-Grip Flat DB Press','Chest',3,'8–10','15 → 20 kg each','3-1-1','2 min','Barbell comes back from 30 kg ONLY once tests are 2 or below. P3 barbell: up to 70 kg. 2 reps in reserve — no failure sets.',{tags:['crit']}),
+      X('Neutral-Grip Incline DB Press','Chest',3,'10–12','17.5 → 22.5 kg each','3-0-1','2 min','P3: ~22.5 each.',{tags:['crit']}),
+      X('EZ Bar Skull Crusher','Triceps',3,'10–12','15 → 20 kg','3-0-1','90s','Alone — no close-grip press until Stage 4. P3: 25–30.'),
+      X('Cable Chest Fly (short range)','Chest',2,'12','light','2-1-1','0→SS','Short range, never behind the shoulder line.',{ss:'Pallof Press'}),
+      X('Pallof Press','Core',3,'12 each','14 kg (P3)','hold 2s','90s','',{ss:'Cable Chest Fly (short range)'}),
+      X('Abs — 6P Circuit','Abs',1,'8–10 min','BW','—','—','',{tags:['abs']}),
+    ]},
+  B:{label:'Day B — Pull (Tue)',type:'Pull',warmup:'10-min rehab warm-up. Vertical pulling lives on THIS day only. Loads and reps for lines marked (extrapolated) are not in the coach table.',exercises:[
+      X('Neutral-Grip Lat Pulldown','Back',4,'8–10','55 → 67.5 kg','3-1-1','2 min','2 reps in reserve. Replaces wide pull-ups for now.'),
+      X('Assisted Neutral-Grip Pull-Ups','Back',3,'6–8','assisted','2-0-2','2 min','(extrapolated) coach table says "plus assisted neutral-grip pull-ups" — reps not set; 2 in reserve.'),
+      X('Cable Seated Row','Back',3,'10–12','55 → 70 kg','2-1-2','0→SS','Toward 94 kg in Stage 4.',{ss:'Romanian Deadlift (RDL)'}),
+      X('Romanian Deadlift (RDL)','Hamstrings',3,'8–10','55 → 60 kg','4-1-1','2 min','(extrapolated) from Stage 2 loads toward P3 60 kg.',{ss:'Cable Seated Row',tags:['crit']}),
+      X('Cable Straight-Arm Pullover','Back',3,'12','Short range 15 → 25 kg','2-1-1','0→SS','34–44 kg only in Stage 4, if no overhead-stretch pain.',{ss:'EZ Bar Curl'}),
+      X('EZ Bar Curl','Biceps',3,'8–10','22.5 → 27.5 kg','3-0-1','90s','(extrapolated) toward P3 25–30.',{ss:'Cable Straight-Arm Pullover'}),
+      X('T-Bar Row','Back',3,'8–10','~30 → 50 kg','2-1-1','0→SS','(extrapolated) start ~60% of P3 50 kg. Needs the machine — see coach question 1.',{ss:'Cable Face Pull'}),
+      X('Cable Face Pull','Shoulders',3,'15','elbows 60–70°','2-1-2','90s','High face pull comes back in Stage 4.',{ss:'T-Bar Row',tags:['crit']}),
+      X('Rear Delt Cable Fly','Shoulders',3,'12–15','toward P3 9–14 kg','2-1-2','0→SS','',{ss:'Cable External Rotation'}),
+      X('Cable External Rotation','Shoulders',3,'12','at 45° abduction','2-1-2','90s','90/90 position only in Stage 4.',{ss:'Rear Delt Cable Fly',tags:['crit']}),
+      X('Abs 8min','Abs',1,'8 min','BW','—','—','',{tags:['abs']}),
+    ]},
+  C:{label:'Day C — Legs (Thu)',type:'Legs',warmup:'Couch stretch 60 s each · single-leg glute bridge 2×10 each · clamshells 2×15 · cat-cow 10 · 10 min',exercises:[
+      X('Strap Front Squat (empty bar first)','Legs',4,'6–8','test empty bar, then build','3-1-1','3 min','Straps from the bar to the hands, elbows free ("zombie" works too). Cross-grip Smith front squat comes LAST, once the strap version is pain-free. C6/C7 protocol.',{tags:['crit']}),
+      X('Barbell Deadlift','Hamstrings',3,'6–8','65 / 80 / 85 kg plates','2-0-1','3 min','Back at Phase 3 numbers; toward 100 in Stage 4. Add the 20 kg bar.',{tags:['crit']}),
+      X('Barbell Hip Thrust','Glutes',3,'12–15','30 / 42.5 / 47.5 kg','1-3-1','2 min','Phase 3 numbers.'),
+      X('Single-Leg Leg Press','Legs',3,'10–12 each','60 kg per leg','2-1-2','0→SS','Phase 3 numbers.',{ss:'Walking Lunges'}),
+      X('Walking Lunges','Legs',3,'24–26','27.5–30 kg','2-0-1','90s','Phase 3 numbers.',{ss:'Single-Leg Leg Press'}),
+      X('Leg Extension','Legs',3,'8–10','80–90 kg','2-1-2','0→SS','Phase 3 numbers.',{ss:'Leg Curl'}),
+      X('Leg Curl','Hamstrings',3,'8–10','75–80 kg','2-1-2','90s','Phase 3 numbers.',{ss:'Leg Extension'}),
+      X('Single-Leg Romanian Deadlift','Hamstrings',3,'10–12 each','12.5 kg each','3-1-1','0→SS','Phase 3 numbers.',{ss:'Leg Press Calf Raises'}),
+      X('Leg Press Calf Raises','Calves',4,'20','91–101 kg','2-2-1','90s','Phase 3 numbers.',{ss:'Single-Leg Romanian Deadlift'}),
+      X('Abs — 8 min circuit','Abs',1,'8–10 min','BW','—','—','',{tags:['abs']}),
+    ]},
+  D:{label:'Day D — Upper B (Fri)',type:'UpperB',warmup:'10-min rehab warm-up. Shoulder press + lateral raise live on THIS day only. Cable pullover and pull-ups are NOT on this day any more.',exercises:[
+      X('Neutral-Grip DB Shoulder Press (half-kneeling → standing)','Shoulders',3,'8–10','8 → 12.5 kg each','3-0-1','0→SS','Stop at 4/10. Pronated grip only in Stage 4. P3: 15–17.5 each.',{ss:'DB Lateral Raise',tags:['crit']}),
+      X('DB Lateral Raise','Shoulders',3,'12–15','3–5 kg each','2-2-1','90s','Cable or dumbbell to 60°, then 90° once 60° is quiet. Scapular plane (30° in front).',{ss:'Neutral-Grip DB Shoulder Press (half-kneeling → standing)'}),
+      X('Preacher Curl','Biceps',3,'10–12','20–22.5 kg EZ','3-0-1','90s','As in Phase 3.'),
+      X('Rear Delt Cable Fly','Shoulders',3,'15–20','9–14 kg','2-2-1','0→SS','As in Phase 3.',{ss:'EZ Bar Curl'}),
+      X('EZ Bar Curl','Biceps',3,'8–10','25–30 kg','3-0-1','90s','As in Phase 3.',{ss:'Rear Delt Cable Fly'}),
+      X('Triceps Rope Pushdown','Triceps',3,'12–15','29–34 kg','2-0-1','2 min','As in Phase 3.'),
+      X('Dead Bug','Core',3,'10–20 each','BW','slow','0→SS','',{ss:'Suitcase Carry'}),
+      X('Suitcase Carry','Core',3,'20 m each','22.5 kg','—','60s','',{ss:'Dead Bug'}),
+      X('Abs — Plank circuit','Abs',3,'rounds','BW','—','30s','',{tags:['abs']}),
+    ]},
+  E:{label:'Day E — Mobility, shoulder version (Sat)',type:'Mobility',warmup:'Banded shoulder dislocates: RETIRED pending the coach + physio decision. Jefferson curl: bodyweight only, and only if a physio clears neck + lower back.',exercises:S1_MOB()},
+ },
+
+ // ─── Stage 4 — Full return (from Mar 1 2027 earliest). Original lifts return, build to Phase 3 loads. NO failure sets. 1–2 reps in reserve. Max-rep pull-up set only every 4th week. ───
+ Phase9:{
+  _order:['A','B','C','D','E'],
+  A:{label:'Day A — Push (Mon)',type:'Push',warmup:'10-min rehab warm-up (cuff + scapular) before every upper session — permanent.',exercises:[
+      X('Barbell Chest Press','Chest',4,'8–10','from 30 kg → toward 70 kg','3-1-1','3 min','Needs physio clearance. +2.5 kg only after 3 pain-free sessions at a weight. No failure sets.',{tags:['crit']}),
+      X('Incline DB Press','Chest',3,'10–12','22.5–25 kg each','3-0-1','2 min','Pronated grip allowed.',{tags:['crit']}),
+      X('EZ Bar Skull Crusher','Triceps',3,'10–12','toward 25–30 kg','3-0-1','90s','Separate exercise — not a superset with close-grip press.'),
+      X('Close-Grip Barbell Press','Triceps',3,'8–12','toward 40 kg','3-1-1','90s','Returns in Stage 4. Superset with the skull crusher only if the triceps stays quiet. Cap direct triceps ~9 sets / week.'),
+      X('Cable Chest Fly','Chest',3,'12–15','24–29 kg each','2-1-1','0→SS','Full range if the front of the shoulder stays quiet.',{ss:'Pallof Press'}),
+      X('Pallof Press','Core',3,'12 each','14 kg','hold 2s','90s','',{ss:'Cable Chest Fly'}),
+      X('Abs — 6P Circuit','Abs',1,'8–10 min','BW','—','—','',{tags:['abs']}),
+    ]},
+  B:{label:'Day B — Pull (Tue)',type:'Pull',warmup:'10-min rehab warm-up. 1–2 reps in reserve, no failure.',exercises:[
+      X('Wide Pull-Ups','Back',3,'5–6','BW','2-0-2','3 min','NOT to failure. One max-rep set allowed every 4th week only (P3 peak: 20).'),
+      X('Neutral-Grip Lat Pulldown','Back',4,'6–8','toward P3 67.5 / 72 / 81 kg','2-1-2','2 min','(extrapolated) continue from Stage 3 loads toward P3.'),
+      X('Cable Seated Row','Back',3,'10–12','toward 94 kg','2-1-2','0→SS','',{ss:'Romanian Deadlift (RDL)'}),
+      X('Romanian Deadlift (RDL)','Hamstrings',3,'8–10','60 kg','4-1-1','2 min','C6/C7 protocol.',{ss:'Cable Seated Row',tags:['crit']}),
+      X('Cable Straight-Arm Pullover','Back',3,'12','34–44 kg','2-1-1','0→SS','Only if no overhead-stretch pain.',{ss:'EZ Bar Curl'}),
+      X('EZ Bar Curl','Biceps',3,'8–10','25–30 kg','3-0-1','90s','',{ss:'Cable Straight-Arm Pullover'}),
+      X('T-Bar Row','Back',3,'8–10','50 kg','2-1-1','0→SS','',{ss:'Cable Face Pull'}),
+      X('Cable Face Pull','Shoulders',3,'15–20','14–19 kg, elbows HIGH','2-1-2','90s','High face pull is back.',{ss:'T-Bar Row',tags:['crit']}),
+      X('Rear Delt Cable Fly','Shoulders',3,'15–20','9–14 kg','2-2-1','0→SS','',{ss:'Cable External Rotation'}),
+      X('Cable External Rotation','Shoulders',2,'15','5–9 kg, 90/90','2-1-2','90s','',{ss:'Rear Delt Cable Fly',tags:['crit']}),
+      X('Abs 8min','Abs',1,'8 min','BW','—','—','',{tags:['abs']}),
+    ]},
+  C:{label:'Day C — Legs (Thu)',type:'Legs',warmup:'Couch stretch 60 s each · single-leg glute bridge 2×10 each · clamshells 2×15 · cat-cow 10 · 10 min',exercises:[
+      X('Smith Machine Front Squat','Legs',4,'6–8','build toward P3 95 kg','3-1-1','3 min','Cross-grip returns only after the strap version has been pain-free. C6/C7 protocol.',{tags:['crit']}),
+      X('Barbell Deadlift','Hamstrings',3,'6–8','toward 100 kg plates','2-0-1','3 min','Add the 20 kg bar.',{tags:['crit']}),
+      X('Barbell Hip Thrust','Glutes',3,'12–15','toward 47.5 kg','1-3-1','2 min',''),
+      X('Single-Leg Leg Press','Legs',3,'10–12 each','60 kg per leg','2-1-2','0→SS','Progress ~5% a week.',{ss:'Walking Lunges'}),
+      X('Walking Lunges','Legs',3,'24–26','27.5–30 kg','2-0-1','90s','',{ss:'Single-Leg Leg Press'}),
+      X('Leg Extension','Legs',3,'8–10','80–90 kg','2-1-2','0→SS','',{ss:'Leg Curl'}),
+      X('Leg Curl','Hamstrings',3,'8–10','75–80 kg','2-1-2','90s','',{ss:'Leg Extension'}),
+      X('Single-Leg Romanian Deadlift','Hamstrings',3,'10–12 each','12.5 kg each','3-1-1','0→SS','',{ss:'Leg Press Calf Raises'}),
+      X('Leg Press Calf Raises','Calves',4,'20','91–101 kg','2-2-1','90s','',{ss:'Single-Leg Romanian Deadlift'}),
+      X('Abs — 8 min circuit','Abs',1,'8–10 min','BW','—','—','',{tags:['abs']}),
+    ]},
+  D:{label:'Day D — Upper B (Fri)',type:'UpperB',warmup:'10-min rehab warm-up. Overhead lives on Tue + Fri only.',exercises:[
+      X('Standing DB Shoulder Press','Shoulders',3,'8–10','toward P3 15–17.5 kg each','3-0-1','0→SS','Pronated grip if the tests allow.',{ss:'DB Lateral Raise',tags:['crit']}),
+      X('DB Lateral Raise','Shoulders',3,'12–15','3–5 kg each','2-2-1','90s','Full raise at 3–5 kg.',{ss:'Standing DB Shoulder Press'}),
+      X('Preacher Curl','Biceps',3,'10–12','20–22.5 kg EZ','3-0-1','90s',''),
+      X('Rear Delt Cable Fly','Shoulders',3,'15–20','9–14 kg','2-2-1','0→SS','',{ss:'EZ Bar Curl'}),
+      X('EZ Bar Curl','Biceps',3,'8–10','25–30 kg','3-0-1','90s','',{ss:'Rear Delt Cable Fly'}),
+      X('Triceps Rope Pushdown','Triceps',3,'12–15','29–34 kg','2-0-1','2 min',''),
+      X('Dead Bug','Core',3,'10–20 each','BW','slow','0→SS','',{ss:'Suitcase Carry'}),
+      X('Suitcase Carry','Core',3,'20 m each','22.5 kg','—','60s','',{ss:'Dead Bug'}),
+      X('Abs — Plank circuit','Abs',3,'rounds','BW','—','30s','',{tags:['abs']}),
+    ]},
+  E:{label:'Day E — Mobility (Sat)',type:'Mobility',warmup:'Banded shoulder dislocates: retired pending coach + physio. Jefferson curl bodyweight only, physio-cleared.',exercises:S1_MOB()},
+ },
+
+ // ─── PHASE 10 — Peak Build. The earlier "Return to Strength" plan, kept for AFTER Stage 4: Landmine Press as the shoulder-safer press,
+ // wave-load resets for the Front Squat / Lat Pulldown plateaus, stale slots dropped. Loads = continue from where Stage 4 ended.
+ Phase10:{
   A:{label:'Day A — Push',type:'Push',
     warmup:'Band pull-aparts 3×20 · Wall slides 2×10 · Thoracic rotation 8 each · 8 min',
     exercises:[
-      {name:'Barbell Chest Press',muscle:'Chest',sets:4,reps:'8–10',weight:'RESTART 50kg',tempo:'3-1-1',rest:'3 min',note:'RESTART, not a step back — you were stuck at 70kg through all of Phase 3 while the shoulder flared. 3 consecutive pain-free sessions at a weight before +2.5kg. Any pinch returns → skip that exercise for the session, do not push through.',tags:['crit'],ss:null},
+      {name:'Barbell Chest Press',muscle:'Chest',sets:4,reps:'8–10',weight:'continue from your Stage 4 load',tempo:'3-1-1',rest:'3 min',note:'Continue from your Stage 4 load. You were stuck at 70kg through all of Phase 3 while the shoulder flared. 3 consecutive pain-free sessions at a weight before +2.5kg. Any pinch returns → skip that exercise for the session, do not push through.',tags:['crit'],ss:null},
       {name:'Landmine Press',muscle:'Shoulders',sets:3,reps:'8–10 ea.',weight:'start 10–15kg plate',tempo:'2-1-1',rest:'2 min',note:'NEW. Scapular-plane press angle — meaningfully easier on an impinged shoulder than flat bar or overhead. Hits chest/shoulder/triceps like Chest Press and Shoulder Press do. Use as your primary press if either still aggravates.',tags:['new'],ss:null},
-      {name:'Incline DB Press',muscle:'Chest',sets:3,reps:'10–12',weight:'restart 15–17.5 ea.',tempo:'3-0-1',rest:'2 min',note:'Same restart logic as Chest Press — do not jump back to 25kg. Pain-free 3 sessions before adding.',tags:['crit'],ss:null},
-      {name:'Standing DB Shoulder Press',muscle:'Shoulders',sets:3,reps:'8–10',weight:'restart 7.5–10 ea.',tempo:'3-0-1',rest:'0→SS',note:'SS with Lateral Raise. This was your most volatile lift (bouncing 10↔20kg all Phase 3) — true overhead pattern, the highest-risk one for impingement. Reintroduce only after 4 straight pain-free weeks of Landmine Press. Until then, swap this slot for a second Landmine Press set.',tags:['crit','ss'],ss:'DB Lateral Raise — seated'},
-      {name:'DB Lateral Raise — seated',muscle:'Shoulders',sets:3,reps:'15–20',weight:'restart 5–7.5 ea.',tempo:'2-2-1',rest:'90s',note:'SS with Shoulder Press. Light restart.',tags:['ss'],ss:'Standing DB Shoulder Press'},
+      {name:'Incline DB Press',muscle:'Chest',sets:3,reps:'10–12',weight:'Stage 4 load (guide: 15–17.5 ea.)',tempo:'3-0-1',rest:'2 min',note:'Same restart logic as Chest Press — do not jump back to 25kg. Pain-free 3 sessions before adding.',tags:['crit'],ss:null},
+      {name:'Standing DB Shoulder Press',muscle:'Shoulders',sets:3,reps:'8–10',weight:'Stage 4 load (guide: 7.5–10 ea.)',tempo:'3-0-1',rest:'0→SS',note:'SS with Lateral Raise. This was your most volatile lift (bouncing 10↔20kg all Phase 3) — true overhead pattern, the highest-risk one for impingement. Reintroduce only after 4 straight pain-free weeks of Landmine Press. Until then, swap this slot for a second Landmine Press set.',tags:['crit','ss'],ss:'DB Lateral Raise — seated'},
+      {name:'DB Lateral Raise — seated',muscle:'Shoulders',sets:3,reps:'15–20',weight:'Stage 4 load (guide: 5–7.5 ea.)',tempo:'2-2-1',rest:'90s',note:'SS with Shoulder Press. Light restart.',tags:['ss'],ss:'Standing DB Shoulder Press'},
       {name:'Triceps Rope Pushdown',muscle:'Triceps',sets:3,reps:'12–15',weight:'29–34',tempo:'2-0-1',rest:'2 min',note:'This one was tolerated fine even during the flare-up — resume at your Phase 3 number.',tags:[],ss:null},
-      {name:'Cable Chest Fly',muscle:'Chest',sets:3,reps:'12–15',weight:'restart 15–18 ea.',tempo:'2-1-1',rest:'0→SS',note:'SS with Pallof. Cable path is more adjustable than a barbell — usually better tolerated. Still restart light.',tags:['ss'],ss:'Pallof Press'},
+      {name:'Cable Chest Fly',muscle:'Chest',sets:3,reps:'12–15',weight:'Stage 4 load (guide: 15–18 ea.)',tempo:'2-1-1',rest:'0→SS',note:'SS with Pallof. Cable path is more adjustable than a barbell — usually better tolerated. Still restart light.',tags:['ss'],ss:'Pallof Press'},
       {name:'Pallof Press',muscle:'Core',sets:3,reps:'12 ea.',weight:'14kg',tempo:'hold 2s',rest:'90s',note:'SS with Chest Fly. Unchanged.',tags:['ss'],ss:'Cable Chest Fly'},
       {name:'Abs — 6P Circuit',muscle:'Abs',sets:1,reps:'8–10 min',weight:'BW',tempo:'—',rest:'—',note:'Unchanged.',tags:['abs'],ss:null},
     ]},
@@ -1162,10 +1478,10 @@ const PROGS={
   D:{label:'Day D — Upper B',type:'UpperB',
     warmup:'Band face pulls 3×20 · Wall slides 2×10 · Pendulum arm swings 20 each · 8 min',
     exercises:[
-      {name:'Incline DB Press',muscle:'Chest',sets:3,reps:'10–12',weight:'restart 15–17.5 ea.',tempo:'3-0-1',rest:'0→SS',note:'SS with Pull-Ups. Same shoulder-safe restart as Day A.',tags:['ss','crit'],ss:'Neutral-Grip Pull-Ups'},
+      {name:'Incline DB Press',muscle:'Chest',sets:3,reps:'10–12',weight:'Stage 4 load (guide: 15–17.5 ea.)',tempo:'3-0-1',rest:'0→SS',note:'SS with Pull-Ups. Same shoulder-safe restart as Day A.',tags:['ss','crit'],ss:'Neutral-Grip Pull-Ups'},
       {name:'Neutral-Grip Pull-Ups',muscle:'Back',sets:3,reps:'Max',weight:'BW',tempo:'2-0-2',rest:'3 min',note:'SS with Incline DB. Pulling is safe — resume normally. P3 peak 18 on set 1.',tags:['ss'],ss:'Incline DB Press'},
       {name:'Landmine Press',muscle:'Shoulders',sets:3,reps:'8–10 ea.',weight:'start 10–15kg plate',tempo:'2-1-1',rest:'0→SS',note:'NEW — replaces Standing DB Shoulder Press in this slot until overhead pressing is confirmed pain-free for 4 weeks straight (see Day A).',tags:['new','ss'],ss:'DB Lateral Raise — seated'},
-      {name:'DB Lateral Raise — seated',muscle:'Shoulders',sets:3,reps:'15–20',weight:'restart 5–7.5 ea.',tempo:'2-2-1',rest:'90s',note:'SS with Landmine Press. Light restart, same as Day A.',tags:['ss'],ss:'Landmine Press'},
+      {name:'DB Lateral Raise — seated',muscle:'Shoulders',sets:3,reps:'15–20',weight:'Stage 4 load (guide: 5–7.5 ea.)',tempo:'2-2-1',rest:'90s',note:'SS with Landmine Press. Light restart, same as Day A.',tags:['ss'],ss:'Landmine Press'},
       {name:'Cable Pullover',muscle:'Back',sets:3,reps:'12',weight:'29–39',tempo:'2-1-1',rest:'0→SS',note:'SS with Preacher Curl. Unchanged.',tags:['ss'],ss:'Preacher Curl'},
       {name:'Preacher Curl',muscle:'Biceps',sets:3,reps:'10–12',weight:'20–22.5kg EZ bar',tempo:'3-0-1',rest:'90s',note:'SS with Pullover. Unchanged.',tags:['ss'],ss:'Cable Pullover'},
       {name:'Rear Delt Cable Fly',muscle:'Shoulders',sets:3,reps:'15–20',weight:'9–14kg',tempo:'2-2-1',rest:'0→SS',note:'SS with EZ Curl. Unchanged.',tags:['ss'],ss:'EZ Bar Curl'},
@@ -1230,7 +1546,7 @@ const PROG_TARGETS=[
 ];
 
 // ─── TIMER ────────────────────────────────────────────────────────────────────
-let tSec=0,tTgt=0,tRun=false,tInt=null,tDouble=false,tDoubleSecond=false,tEndAt=0,_wakeLock=null;
+let tSec=0,tTgt=0,tRun=false,tInt=null,tReps=1,tRepN=0,tGen=0,tEndAt=0,_wakeLock=null;
 const tFmt=s=>{const n=s<0;const a=Math.abs(s);return(n?'-':'')+Math.floor(a/60)+':'+(a%60<10?'0':'')+a%60;};
 const tUpd=()=>{
   const d=tFmt(tSec);
@@ -1243,7 +1559,7 @@ const tBtns=txt=>document.querySelectorAll('.timer-btn').forEach(b=>b.textConten
 // Keep the screen awake while a rest timer runs (supported on iOS 16.4+ / Android Chrome)
 async function keepAwake(on){try{if(on&&!_wakeLock&&navigator.wakeLock){_wakeLock=await navigator.wakeLock.request('screen');_wakeLock.addEventListener('release',()=>{_wakeLock=null;});}else if(!on&&_wakeLock){await _wakeLock.release();_wakeLock=null;}}catch(e){}}
 function setTimer(s,el){
-  tSec=s;tTgt=s;tRun=false;
+  tSec=s;tTgt=s;tRun=false;tRepN=0;tGen++;
   if(tInt){clearInterval(tInt);tInt=null;}
   tUpd();
   document.querySelectorAll('.t-pre').forEach(p=>p.classList.remove('on'));
@@ -1279,12 +1595,12 @@ function tTick(){
   if(tSec<=0){
     tSec=0;tUpd();
     clearInterval(tInt);tInt=null;tRun=false;tBtns('Start');
-    if(tDouble&&!tDoubleSecond){
-      tDoubleSecond=true;playTimerDone();
-      setTimeout(()=>{tSec=tTgt;tUpd();startStopTimer();},1800);
+    if(tRepN+1<tReps){ // more repeats to go (x2 … x6): beep, short gap, run the same time again
+      tRepN++;playTimerDone();updateRepBtn();
+      const g=tGen;
+      setTimeout(()=>{if(g!==tGen||tRun)return;tSec=tTgt;tUpd();startStopTimer();},1800);
     } else {
-      playTimerDone();tDoubleSecond=false;
-      if(tDouble){tDouble=false;updateDoubleBtn();}
+      playTimerDone();tRepN=0;updateRepBtn();
       keepAwake(false);
     }
     return;
@@ -1300,51 +1616,258 @@ function startStopTimer(){
     if(tSec<=0){if(tTgt>0)tSec=tTgt;else{toast('Pick a rest time first');return;}}   // tap Start again = repeat last rest
     tRun=true;tEndAt=Date.now()+tSec*1000;
     try{getAudioCtx().resume();}catch(e){}
-    tBtns('Pause');keepAwake(true);tUpd();
+    tBtns('Pause');keepAwake(true);tUpd();updateRepBtn();
     tInt=setInterval(tTick,250);
   }
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tRun)tTick();});
 function resetTimer(){
-  clearInterval(tInt);tInt=null;tRun=false;tSec=0;tTgt=0;keepAwake(false);
+  clearInterval(tInt);tInt=null;tRun=false;tSec=0;tTgt=0;tRepN=0;tGen++;keepAwake(false);
   document.querySelectorAll('.t-pre').forEach(p=>p.classList.remove('on'));
-  tBtns('Start');tUpd();
+  tBtns('Start');tUpd();updateRepBtn();
 }
-function updateDoubleBtn(){
+// Repeat count: x1 → x2 → … → x6 (e.g. run 30 s three times, or four). Applies to ANY time you pick.
+function updateRepBtn(){
   document.querySelectorAll('.t-x2').forEach(b=>{
-    b.style.background=tDouble?'var(--y)':'';
-    b.style.color=tDouble?'#000':'';
-    b.textContent=tDouble?'x2 ON':'x2';
+    const on=tReps>1;
+    b.style.background=on?'var(--y)':'';b.style.color=on?'#000':'';
+    b.textContent=on?('x'+tReps+(tRun||tRepN>0?' · '+(tRepN+1)+'/'+tReps:'')):'x1';
   });
 }
-function toggleTimerDouble(){
-  tDouble=!tDouble;tDoubleSecond=false;
-  updateDoubleBtn();
+function cycleTimerReps(){tReps=tReps>=6?1:tReps+1;tRepN=0;tGen++;updateRepBtn();toast('Timer repeats: x'+tReps);}
+function customTimer(){
+  const v=prompt('Any time — seconds (45) or mm:ss (1:30):','');
+  if(v==null||v==='')return;
+  const s=parseDurSecs(v);if(!s){toast('Not a time');return;}
+  setTimer(s);
+}
+const TIMER_PRESETS=[10,15,20,30,45,60,90,120,150,180,240,300];
+function timerPresetsHTML(small){
+  return TIMER_PRESETS.map(s=>`<div class="t-pre" onclick="setTimer(${s},this)"${small?' style="font-size:11px;padding:4px 7px;flex-shrink:0;"':''}>${tFmt(s)}</div>`).join('')
+    +`<div class="t-pre" onclick="customTimer()"${small?' style="font-size:11px;padding:4px 7px;flex-shrink:0;"':''}>＋ any</div>`;
 }
 function timerHTML(){
   return`<div class="timer-wrap">
     <div class="timer-display">0:00</div>
     <div style="flex:1;">
-      <div class="timer-presets">
-        <div class="t-pre" onclick="setTimer(30,this)">0:30</div>
-        <div class="t-pre" onclick="setTimer(60,this)">1:00</div>
-        <div class="t-pre" onclick="setTimer(90,this)">1:30</div>
-        <div class="t-pre" onclick="setTimer(120,this)">2:00</div>
-        <div class="t-pre" onclick="setTimer(150,this)">2:30</div>
-        <div class="t-pre" onclick="setTimer(180,this)">3:00</div>
-      </div>
+      <div class="timer-presets">${timerPresetsHTML(false)}</div>
       <div class="timer-btns">
         <button class="timer-btn" onclick="startStopTimer()">Start</button>
-        <button class="t-x2" onclick="toggleTimerDouble()" style="background:;padding:5px 10px;border-radius:8px;font-size:12px;font-weight:700;border:1.5px solid var(--border);cursor:pointer;color:var(--text);">x2</button>
+        <button class="t-x2" onclick="cycleTimerReps()" style="padding:5px 10px;border-radius:8px;font-size:12px;font-weight:700;border:1.5px solid var(--border);cursor:pointer;color:var(--text);">x1</button>
         <button class="timer-reset" onclick="resetTimer()">Reset</button>
       </div>
     </div>
   </div>`;
 }
 
+
+// ─── V14: SHOULDER TRACKING — pain check-in, gate tests, return-to-training status, stage controls ───
+const REHAB_P2_START='2026-11-24';
+const STAGE_CHAIN=['Phase6','Phase7','Phase8','Phase9','Phase10'];
+const phaseObj=id=>PHASES.find(p=>p.id===id);
+const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+function shoulderCardHTML(day){
+  const s=(day&&day.shoulder)||{};
+  const f=(id,label,val)=>`<div class="field"><label>${label}</label><input type="number" min="0" max="10" step="1" inputmode="numeric" id="${id}" value="${val===''||val==null?'':val}" placeholder="–" style="text-align:center;font-size:18px;font-weight:700;padding:8px;"></div>`;
+  return`<div class="card">
+    <div class="section-title" style="margin-top:0;">🩹 Shoulder pain check-in <span style="font-size:10px;color:var(--text2);font-weight:400;text-transform:none;">0–10</span></div>
+    <div class="g3">${f('rsh-w','Waking',s.w)}${f('rsh-e','During exercise',s.e)}${f('rsh-d','Daytime',s.d)}</div>
+    <div style="font-size:10px;color:var(--text2);line-height:1.4;">0–3 during a session is fine · 4–5 only if it settles within 24 h · above 5 stop that exercise · waking pain 2+ above your 7-day baseline = repeat last week’s loads.</div>
+  </div>`;
+}
+function readShoulderInputs(all,date){
+  if(!document.getElementById('rsh-w'))return;
+  const num=id=>{const v=document.getElementById(id).value;return v===''?'':Math.max(0,Math.min(10,+v));};
+  const sh={w:num('rsh-w'),e:num('rsh-e'),d:num('rsh-d')};
+  if(sh.w!==''||sh.e!==''||sh.d!=='')all[date].shoulder=sh;else delete all[date].shoulder;
+}
+function wakingOn(date){const s=(rLoad()[date]||{}).shoulder;return s&&s.w!==''&&s.w!=null?+s.w:null;}
+function wakingLast7(){const out=[];for(let i=0;i<7;i++){const w=wakingOn(addDays(todayStr(),-i));if(w!=null)out.push(w);}return out;}
+function flaresSince(start){ // a flare = waking pain 2+ points above the average of the 7 days before it
+  let n=0;const end=todayStr();
+  for(let d=start;d<=end;d=addDays(d,1)){
+    const w=wakingOn(d);if(w==null)continue;
+    const prev=[];for(let i=1;i<=7;i++){const v=wakingOn(addDays(d,-i));if(v!=null)prev.push(v);}
+    if(prev.length>=3&&w>=prev.reduce((a,b)=>a+b,0)/prev.length+2)n++;
+  }
+  return n;
+}
+function gateTests(){return pLoad().gateTests||[];}
+function latestGate(){const g=gateTests();return g.length?g[g.length-1]:null;}
+const GATE_DEF=[{k:'cross',label:'Cross-body reach (right hand → left shoulder)'},{k:'elbows',label:'Elbows-up at 90° (hands in front)'},{k:'side',label:'Side raise (thumb up, no weight)'}];
+function gateOK(t,limit){
+  if(!t)return null;
+  for(const g of GATE_DEF){const v=t[g.k];if(!v||v.r===''||v.r==null)return null;if(+v.r>limit)return false;}
+  if(limit>=3&&t.cross&&t.cross.l!==''&&t.cross.l!=null&&+t.cross.r-+t.cross.l>1)return false;
+  if(limit<=2&&t.arc)return false;
+  return true;
+}
+function openGateTests(){
+  const l=latestGate()||{};
+  const row=g=>{const v=l[g.k]||{};return`<div class="field"><label>${g.label}</label><div class="g2"><input type="number" min="0" max="10" id="gt-${g.k}-r" placeholder="Right /10" value="${v.r==null?'':v.r}"><input type="number" min="0" max="10" id="gt-${g.k}-l" placeholder="Left /10" value="${v.l==null?'':v.l}"></div></div>`;};
+  const ov=document.createElement('div');ov.className='overlay';
+  ov.innerHTML=`<div class="modal"><div class="modal-handle"></div><div class="modal-title">Shoulder gate tests</div>
+    <div style="font-size:11px;color:var(--text2);margin-bottom:10px;">Before training · 3 slow reps each · right vs left · every 4–5 days. Pain 0–10.</div>
+    <div class="field"><label>Date</label><input type="date" id="gt-date" value="${todayStr()}"></div>
+    ${GATE_DEF.map(row).join('')}
+    <label style="display:flex;gap:8px;align-items:center;font-size:12px;margin:6px 0 12px;"><input type="checkbox" id="gt-arc" style="width:auto;"> Painful arc between 60° and 120° on the side raise</label>
+    <div style="display:flex;gap:8px;"><button class="btn btn-y btn-full" onclick="saveGateTests()">Save tests</button><button class="btn btn-ghost" onclick="this.closest('.overlay').remove()">Cancel</button></div></div>`;
+  ov.onclick=e=>{if(e.target===ov)ov.remove();};document.body.appendChild(ov);
+}
+function saveGateTests(){
+  const num=id=>{const v=document.getElementById(id).value;return v===''?'':+v;};
+  const t={date:document.getElementById('gt-date').value||todayStr(),arc:document.getElementById('gt-arc').checked};
+  GATE_DEF.forEach(g=>{t[g.k]={r:num('gt-'+g.k+'-r'),l:num('gt-'+g.k+'-l')};});
+  if(GATE_DEF.every(g=>t[g.k].r==='')){alert('Enter at least the right-side scores');return;}
+  const p=pLoad();p.gateTests=(p.gateTests||[]).filter(x=>x.date!==t.date).concat(t).sort((a,b)=>a.date.localeCompare(b.date));pSave(p);
+  document.querySelector('.overlay')?.remove();toast('✓ Gate tests saved');
+  if(document.getElementById('pg-program')&&!document.getElementById('pg-program').classList.contains('hidden'))renderProgramPage();
+}
+function toggleGateManual(k){const p=pLoad();p.gateManual=p.gateManual||{};p.gateManual[k]=!p.gateManual[k];pSave(p);renderProgramPage();}
+// gate to the NEXT stage, from where you are now
+function stageGate(){
+  const cp=currentPhase(),t=latestGate(),w7=wakingLast7(),man=pLoad().gateManual||{};
+  const ok3=gateOK(t,3),ok2=gateOK(t,2),since=daysBetween(REHAB_P2_START,todayStr());
+  let items=[],title='';
+  if(cp.id==='Phase5'){title='Stage 1 — Re-entry';items=[{t:'Starting point — no gate. Legs back at ~70%, rehab + arms, nothing loaded overhead.',ok:true}];}
+  else if(cp.id==='Phase6'){title='Stage 2 — Pull & press';items=[
+    {t:`About 4 weeks since Nov 24 (${since} days)`,ok:since>=28},
+    {t:'3 gate tests at 3 or below, right within 1 of left',ok:ok3},
+    {t:'Mornings 3 or below (last 7 days)',ok:w7.length>=3?Math.max(...w7)<=3:null},
+    {t:'No flare in Stage 1',ok:flaresSince(cp.start)===0}];}
+  else if(cp.id==='Phase7'){title='Stage 3 — Rebuild the split';items=[
+    {t:'3 gate tests at 2 or below',ok:ok2},
+    {t:'Side raise to 90° painless (no painful arc 60–120°)',ok:t?!t.arc:null},
+    {t:'Mornings 3 or below (last 7 days)',ok:w7.length>=3?Math.max(...w7)<=3:null}];}
+  else if(cp.id==='Phase8'){title='Stage 4 — Full return';items=[
+    {t:'Stage 3 held 3+ weeks with no flare',ok:daysBetween(cp.start,todayStr())>=21&&flaresSince(cp.start)===0},
+    {t:'3 gate tests at 2 or below',ok:ok2},
+    {t:'Resisted external rotation, resisted elbow extension, passive external rotation match the left',ok:!!man.resisted,manual:'resisted'},
+    {t:'Physio clearance for barbell bench and pull-ups',ok:!!man.physio,manual:'physio'}];}
+  else if(cp.id==='Phase9'){title='Re-test monthly';items=[{t:'Re-test the 3 gates monthly — cross-body reach, elbows-up at 90°, side raise.',ok:ok2}];}
+  return{title,items};
+}
+function shoulderStatusHTML(){
+  const cp=currentPhase();
+  if(!['Phase5','Phase6','Phase7','Phase8','Phase9'].includes(cp.id))return'';
+  const g=stageGate(),t=latestGate(),w7=wakingLast7();
+  const i=PHASES.findIndex(x=>x.id===cp.id),nxt=PHASES[i+1],prev=PHASES[i-1];
+  const avg=w7.length?(w7.reduce((a,b)=>a+b,0)/w7.length).toFixed(1):'–';
+  const sh=shoulderOn(todayStr());
+  const mark=ok=>ok===true?'<span style="color:var(--green);font-weight:800;">✓</span>':ok===false?'<span style="color:var(--red);font-weight:800;">✗</span>':'<span style="color:var(--text3);font-weight:800;">?</span>';
+  const tl=t?GATE_DEF.map(d=>{const v=t[d.k]||{};return d.label.split(' (')[0].split(' ')[0]+' '+(v.r===''||v.r==null?'–':v.r)+(v.l===''||v.l==null?'':'/'+v.l);}).join(' · ')+(t.arc?' · painful arc':''):'no tests logged yet';
+  const inChain=id=>STAGE_CHAIN.includes(id);
+  return`<div class="card" style="border-left:4px solid var(--blue);">
+    <div class="section-title" style="margin-top:0;">🩹 Return to training · ${esc(cp.name)}</div>
+    <div style="font-size:11px;color:var(--text2);line-height:1.5;margin-bottom:8px;">Stage dates are <strong>earliest</strong> dates — each stage unlocks on test results, not the calendar. Waking pain, last 7 days: <strong>${avg}</strong>/10${sh&&sh.w!==''&&sh.w!=null?` · today ${sh.w}`:''}.<br>Last tests${t?' ('+fmtD(t.date,true)+')':''}: ${tl}.</div>
+    <div style="font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;">Gate → ${esc(g.title)}${nxt&&inChain(nxt.id)?' · earliest '+fmtD(nxt.start,true):''}</div>
+    ${g.items.map(it=>`<div style="display:flex;gap:8px;align-items:flex-start;font-size:12px;padding:3px 0;">${it.manual?`<span onclick="toggleGateManual('${it.manual}')" style="cursor:pointer;">${mark(it.ok)}</span>`:mark(it.ok)}<span style="flex:1;">${esc(it.t)}</span></div>`).join('')}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+      <button class="btn btn-y btn-xs" onclick="openGateTests()">Log gate tests</button>
+      ${nxt&&inChain(nxt.id)?`<button class="btn btn-ghost btn-xs" onclick="stageHold()">Hold +1 week</button><button class="btn btn-ghost btn-xs" onclick="stageAdvance()">Advance now</button>`:''}
+      ${prev&&inChain(prev.id)?`<button class="btn btn-red btn-xs" onclick="stageBack()">Drop back a stage</button>`:''}
+    </div>
+    <div style="font-size:10px;color:var(--text3);margin-top:8px;line-height:1.4;">Two flares in a row = drop back a stage. If tests are not 3 or below by the Stage 2 date, or a flare repeats, get an in-person exam before pressing or overhead work.</div>
+  </div>`;
+}
+function stageDurDays(id){const i=STAGE_CHAIN.indexOf(id);return daysBetween(phaseObj(id).baseStart,phaseObj(STAGE_CHAIN[i+1]).baseStart);}
+function rechain(fromId,newStart){
+  const p=pLoad();p.stageStarts=p.stageStarts||{};let s=newStart;
+  for(let i=STAGE_CHAIN.indexOf(fromId);i<STAGE_CHAIN.length;i++){
+    const id=STAGE_CHAIN[i];p.stageStarts[id]=s;
+    if(i<STAGE_CHAIN.length-1)s=addDays(s,stageDurDays(id));
+  }
+  pSave(p);recomputePhases();progDayAuto=false;
+}
+function stageHold(){
+  const i=PHASES.findIndex(x=>x.id===currentPhase().id),nx=PHASES[i+1];if(!nx||!STAGE_CHAIN.includes(nx.id))return;
+  if(!confirm('Hold this stage one more week? Every later stage moves with it.'))return;
+  rechain(nx.id,addDays(nx.start,7));renderProgramPage();toast('Stage held — next stage now '+fmtD(phaseObj(nx.id).start,true));
+}
+function stageAdvance(){
+  const i=PHASES.findIndex(x=>x.id===currentPhase().id),nx=PHASES[i+1];if(!nx||!STAGE_CHAIN.includes(nx.id))return;
+  const g=stageGate();const open=g.items.filter(x=>x.ok!==true).length;
+  if(!confirm(open?`${open} gate item(s) are not met yet. Advance to ${nx.name} anyway?`:`Advance to ${nx.name} now?`))return;
+  rechain(nx.id,todayStr());renderProgramPage();toast('Now in '+currentPhase().name);
+}
+function stageBack(){
+  const i=PHASES.findIndex(x=>x.id===currentPhase().id),pv=PHASES[i-1];if(!pv||!STAGE_CHAIN.includes(pv.id))return;
+  if(!confirm('Drop back to '+pv.name+'? Every later stage moves with it.'))return;
+  rechain(pv.id,todayStr());renderProgramPage();toast('Back to '+currentPhase().name);
+}
+function shoulderOn(date){const s=(rLoad()[date]||{}).shoulder;return s||null;}
+// weekly average pain chart (Progress page)
+let progShoulderCh=null;
+function renderProgShoulder(){
+  const el=document.getElementById('progShoulder');if(!el)return;
+  if(progShoulderCh){progShoulderCh.destroy();progShoulderCh=null;}
+  const rec=rLoad(),wk={};
+  Object.keys(rec).forEach(d=>{const s=rec[d].shoulder;if(!s)return;const k=weekKey(d);(wk[k]=wk[k]||{w:[],e:[],d:[]});['w','e','d'].forEach(f=>{if(s[f]!==''&&s[f]!=null)wk[k][f].push(+s[f]);});});
+  const keys=Object.keys(wk).sort();
+  if(!keys.length){el.closest('.card').style.display='none';return;}
+  el.closest('.card').style.display='';
+  const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length*10)/10:null;
+  progShoulderCh=new Chart(el.getContext('2d'),{type:'line',
+    data:{labels:keys.map(k=>fmtD(k,true)),datasets:[
+      {label:'Waking',data:keys.map(k=>avg(wk[k].w)),borderColor:'#FF2D2D',backgroundColor:'#FF2D2D',tension:.3,borderWidth:2,pointRadius:3,spanGaps:true},
+      {label:'Daytime',data:keys.map(k=>avg(wk[k].d)),borderColor:'#FF8800',backgroundColor:'#FF8800',tension:.3,borderWidth:2,pointRadius:3,spanGaps:true},
+      {label:'During exercise',data:keys.map(k=>avg(wk[k].e)),borderColor:'#0066FF',backgroundColor:'#0066FF',tension:.3,borderWidth:2,pointRadius:3,spanGaps:true}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:progChartTextColor(),boxWidth:10,font:{size:10}}}},
+      scales:{y:{min:0,max:10,ticks:{color:progChartTextColor()},grid:{color:progChartGridColor()}},x:{ticks:{color:progChartTextColor(),font:{size:9},maxTicksLimit:7},grid:{display:false}}}}});
+}
+
+// ─── V14: time-per-set, program/exercise picker helpers ──────────────────────
+function progKeys(){return progKeysOf(curProg());}
+// "30–45 sec hold" → "30–45" · "2 min" → "120" · "1–2 min" → "60–120" · "10 × 5s hold" → "" (that is reps)
+function timeSpec(txt){
+  const s=String(txt||'');
+  if(/×/.test(s))return'';
+  const m=s.match(/^\s*(\d+)(?:\s*[–-]\s*(\d+))?\s*(sec|s|min)\b/i);
+  if(!m)return'';
+  const k=/min/i.test(m[3])?60:1,a=+m[1]*k,b=m[2]?+m[2]*k:null;
+  return b?a+'–'+b:String(a);
+}
+// "45" → 45 · "1:30" → 90 · "30–45" → 45 (the longer end of a range)
+function parseDurSecs(v){
+  const s=String(v==null?'':v).trim();if(!s)return 0;
+  const mm=s.match(/^(\d+):(\d{2})$/);if(mm)return +mm[1]*60+ +mm[2];
+  const n=s.match(/\d+(?:\.\d+)?/g);return n?Math.round(+n[n.length-1]):0;
+}
+function startSetTimer(i,si){
+  const s=currentExercises[i]&&currentExercises[i].sets[si];if(!s)return;
+  const secs=parseDurSecs(s.d);if(!secs){toast('Type a time first (e.g. 30 or 1:30)');return;}
+  if(tRun)resetTimer();
+  setTimer(secs);startStopTimer();
+}
+function progExerciseNames(){ // every exercise in any phase's program — later phases win
+  const m=new Map();
+  Object.values(PROGS).forEach(pr=>Object.values(pr).forEach(d=>{if(d&&d.exercises)d.exercises.forEach(e=>m.set(e.name,e));}));
+  return m;
+}
+function setsFromPlan(ex){
+  const n=typeof ex.sets==='number'?ex.sets:3,d=timeSpec(ex.reps);
+  return Array.from({length:n},()=>({...BLANK_SET(),t:ex.tempo&&ex.tempo!=='—'&&!/passive|static/.test(ex.tempo)?ex.tempo:'',d}));
+}
+function exPickerOptions(){
+  const hist=getExerciseNames(),hs=new Set(hist);
+  const progMap=progExerciseNames();
+  const prog=[...progMap.keys()].filter(n=>!hs.has(n)).sort();
+  const known=new Set([...hs,...prog]);
+  const tpls=getExTemplates();
+  const og=(label,arr)=>arr.length?`<optgroup label="${label}">${arr.join('')}</optgroup>`:'';
+  const opt=(v,t)=>`<option value="${v}">${esc(t)}</option>`;
+  return`<option value="">— or type a new name below —</option>`
+    +og('Your exercises',hist.map(n=>opt('hist::'+esc(n),n)))
+    +og('In your programs (not logged yet)',prog.map(n=>opt('prog::'+esc(n),n)))
+    +og('Saved templates',tpls.map((t,i)=>opt('tpl::'+i,t.name)))
+    +og('Shoulder rehab &amp; mobility',REHAB_LIB.filter(b=>!known.has(b.name)).map(b=>opt('lib::'+esc(b.name),b.name)))
+    +og('Bands &amp; Bodyweight',BAND_BW_LIBRARY.filter(b=>!known.has(b.name)).map(b=>opt('lib::'+esc(b.name),b.name)));
+}
+function setMuscleSel(el,m){if(el&&[...el.options].some(o=>o.value===m||o.text===m))el.value=m;}
+
 // ─── STATE ────────────────────────────────────────────────────────────────────
 let editingId=null,currentExercises=[],currentDayKey='A',progDayAuto=false;
-let currentPain={joint:'',severity:0,note:''},currentVoiceNote='';
+let currentPain={joint:'',severity:0,note:''},currentVoiceNote='',currentLogDayKey=null;
 let histShowAll=false,repWkShowAll=false,repRecShowAll=false;
 let charts={};let dragIdx=null;
 let calYear=new Date().getFullYear(),calMonth=new Date().getMonth();
@@ -1368,7 +1891,7 @@ function todayStripHTML(){
   const thisWeek=data.filter(w=>w.date>=weekKey(today)&&w.date<=today).length;
   const phaseSessions=data.filter(w=>getPhase(w.date)===p.id).length;
   const left=phaseDaysLeft(p);
-  const headline=todayWk.length?`✓ ${todayWk[0].type} logged today`:(isOffDay(today)?'Rest day — recovery work':(next?`Next up: ${next.type}${next.date===today?' today':' · '+fmtD(next.date,true)}`:'—'));
+  const headline=todayWk.length?`✓ ${todayWk[0].type} logged today`:(isOffDay(today)?'Rest day — recovery work':(next?`Next up: ${next.label||next.type}${next.date===today?' today':' · '+fmtD(next.date,true)}`:'—'));
   const sub=phaseDone(p)?`${p.name} complete · add Phase ${p.n+1} to PHASES to continue`:`${p.name} · week ${phaseWeek(p)}/${p.weeks} · ${left} day${left===1?'':'s'} left`;
   const rd=readinessScore();const rdColor=rd.score>=7?'var(--green)':rd.score>=5?'var(--amber)':'var(--red)';
   return`<div class="today-strip">
@@ -1385,7 +1908,7 @@ function todayStripHTML(){
   </div>`;
 }
 function recentPainFlag(){
-  const data=wLoad().filter(w=>w.pain&&w.pain.joint).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+  const data=wLoad().filter(w=>w.pain&&w.pain.joint&&w.date>=addDays(todayStr(),-14)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3); // only flags from the last 2 weeks
   if(data.length<2)return null;
   const counts={};data.forEach(w=>{counts[w.pain.joint]=(counts[w.pain.joint]||0)+1;});
   const top=Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
@@ -1394,7 +1917,7 @@ function recentPainFlag(){
 function programBannersHTML(){
   let h='';
   const cp=currentPhase();
-  if(!phaseDone(cp)&&phaseDaysLeft(cp)<=7){
+  if(!phaseDone(cp)&&phaseDaysLeft(cp)<=7&&!['Phase4','Phase5','Phase6','Phase7','Phase8','Phase9'].includes(cp.id)){
     h+=`<div class="taper-banner">⚠ Final week of ${cp.name} — consider a taper: drop volume ~30–40% this week rather than chasing new PRs before the switch.</div>`;
   }
   const pf=recentPainFlag();
@@ -1408,8 +1931,9 @@ function renderProgramPage(){
   const el=document.getElementById('pg-program');
   if(!progDayAuto){ // first open: land on the day the rotation says is next
     progDayAuto=true;const t=todayStr();const logged=wLoad().find(w=>w.date===t);
-    const nx=logged?null:getNextSessions(1,0)[0];const k=nx&&TYPE_TO_DAY[nx.type];if(k)currentDayKey=k;
+    const nx=logged?null:getNextSessions(1,0)[0];const k=nx&&nx.key;if(k)currentDayKey=k;
   }
+  if(!curProg()[currentDayKey])currentDayKey=progKeys()[0];
   const cp=currentPhase();
   const eyebrow=phaseDone(cp)?`Phase ${cp.n} · Complete`:`Phase ${cp.n} · Week ${phaseWeek(cp)}`;
   const sub=`${fmtD(cp.start,true)} → ${fmtD(cp.until,true)} · ${cp.weeks} weeks · ${phaseDone(cp)?'done — next phase not configured yet':phaseWeek(cp)+'/'+cp.weeks+' complete'}`;
@@ -1423,9 +1947,10 @@ function renderProgramPage(){
     <div class="pg-body">
       ${programBannersHTML()}
       ${todayStripHTML()}
+      ${shoulderStatusHTML()}
       <div class="tabs-wrap" id="prog-tabs-wrap">
         <div class="tabs">
-          ${['A','B','C','D','E'].map(k=>`<div class="tab${k===currentDayKey?' on':''}" onclick="switchDay('${k}',this)">${curProg()[k].label.replace('Day ','')}</div>`).join('')}
+          ${progKeys().map(k=>`<div class="tab${k===currentDayKey?' on':''}" onclick="switchDay('${k}',this)">${curProg()[k].label.replace('Day ','')}</div>`).join('')}
         </div>
       </div>
       <div id="prog-content"></div>
@@ -1433,7 +1958,7 @@ function renderProgramPage(){
       <button class="btn btn-y btn-full" onclick="startFromProg()" id="start-prog-btn" style="margin-top:4px;font-size:15px;">▶ Start ${curProg()[currentDayKey].type} Session</button>
       <div style="height:10px;"></div>
     </div>`;
-  renderProgContent();
+  renderProgContent();updateRepBtn();
 }
 function getWeekNum(){return phaseWeek();}
 
@@ -1502,12 +2027,12 @@ function startFromProg(){
   currentExercises=day.exercises.map(ex=>({
     name:ex.name,muscle:ex.muscle,ssLabel:ex.ss||null,
     planned:{sets:ex.sets,reps:ex.reps,weight:ex.weight,tempo:ex.tempo,note:ex.note},
-    sets:Array.from({length:typeof ex.sets==='number'?ex.sets:3},()=>({r:'',kg:'',t:ex.tempo,n:''})),
+    sets:setsFromPlan(ex),
     saved:false,
     // Check ALT_MAP for both exact name and partial matches
     alts:ALT_MAP[ex.name]||Object.entries(ALT_MAP).find(([k])=>ex.name.includes(k.split(' ')[0]))?.[1]||[]
   }));
-  editingId=null;saveDraft();
+  editingId=null;currentLogDayKey=currentDayKey;saveDraft();
   renderLogPage(day.type);showPg('log');
 }
 
@@ -1596,6 +2121,7 @@ function renderLogPage(defaultType){
             <option value="Legs"${defaultType==='Legs'?' selected':''}>Legs — Day C</option>
             <option value="UpperB"${defaultType==='UpperB'?' selected':''}>Upper B — Day D</option>
             <option value="Mobility"${defaultType==='Mobility'?' selected':''}>Mobility — Day E</option>
+            <option value="Rehab"${defaultType==='Rehab'?' selected':''}>Rehab / shoulder</option>
             <option value="Other"${defaultType==='Other'?' selected':''}>Other</option>
           </select>
         </div>
@@ -1603,12 +2129,7 @@ function renderLogPage(defaultType){
       <div id="log-exercises"></div>
       <div class="card">
         <div class="field"><label>Pick from history, saved templates, or bands/bodyweight</label>
-          <select id="new-ex-pick" onchange="pickExercise(this.value)">
-            <option value="">— or type a new name below —</option>
-            <optgroup label="Your exercises">${getExerciseNames().map(n=>`<option value="hist::${esc(n)}">${esc(n)}</option>`).join('')}</optgroup>
-            ${getExTemplates().length?`<optgroup label="Saved templates">${getExTemplates().map((t,i)=>`<option value="tpl::${i}">${esc(t.name)}</option>`).join('')}</optgroup>`:''}
-            <optgroup label="Bands & Bodyweight">${BAND_BW_LIBRARY.map(b=>`<option value="lib::${esc(b.name)}">${esc(b.name)}</option>`).join('')}</optgroup>
-          </select>
+          <select id="new-ex-pick" onchange="pickExercise(this.value)">${exPickerOptions()}</select>
         </div>
         <div class="g2" style="margin-bottom:8px;">
           <input type="text" id="new-ex-name" placeholder="Exercise name">
@@ -1616,7 +2137,7 @@ function renderLogPage(defaultType){
             <option>Chest</option><option>Shoulders</option><option>Triceps</option>
             <option>Back</option><option>Biceps</option><option>Legs</option>
             <option>Glutes</option><option>Hamstrings</option><option>Calves</option>
-            <option>Abs</option><option>Core</option><option>Mobility</option>
+            <option>Abs</option><option>Core</option><option>Mobility</option><option>Rehab</option>
           </select>
         </div>
         <button class="btn btn-ghost btn-full btn-sm" onclick="addEx()">+ Add exercise</button>
@@ -1692,17 +2213,21 @@ function pickExercise(val){
   const nameEl=document.getElementById('new-ex-name');const muscleEl=document.getElementById('new-ex-muscle');
   if(kind==='hist'){
     const last=wLoad().slice().reverse().find(w=>w.exercises.some(e=>e.name===key));
-    const ex=last?.exercises.find(e=>e.name===key);
+    const ex=last&&last.exercises.find(e=>e.name===key);
     if(nameEl)nameEl.value=key;
-    if(ex){if(muscleEl)muscleEl.value=ex.muscle;_pendingAddSets=ex.sets.map(s=>({r:s.r||'',kg:s.kg===''||s.kg==null?'':s.kg,t:s.t||'',n:'',rpe:'',kg2:''}));}
+    if(ex){setMuscleSel(muscleEl,ex.muscle);_pendingAddSets=ex.sets.map(s=>({r:s.r||'',kg:s.kg===''||s.kg==null?'':s.kg,t:s.t||'',n:'',rpe:'',kg2:'',d:s.d||''}));}
+  } else if(kind==='prog'){
+    const ex=progExerciseNames().get(key);if(!ex)return;
+    if(nameEl)nameEl.value=ex.name;setMuscleSel(muscleEl,ex.muscle);
+    _pendingAddSets=setsFromPlan(ex);
   } else if(kind==='tpl'){
     const t=getExTemplates()[+key];if(!t)return;
-    if(nameEl)nameEl.value=t.name;if(muscleEl)muscleEl.value=t.muscle;
+    if(nameEl)nameEl.value=t.name;setMuscleSel(muscleEl,t.muscle);
     _pendingAddSets=t.sets.map(s=>({...BLANK_SET(),...s}));
   } else if(kind==='lib'){
-    const b=BAND_BW_LIBRARY.find(x=>x.name===key);if(!b)return;
-    if(nameEl)nameEl.value=b.name;if(muscleEl)muscleEl.value=b.muscle;
-    _pendingAddSets=b.sets.map(s=>({...s}));
+    const b=REHAB_LIB.concat(BAND_BW_LIBRARY).find(x=>x.name===key);if(!b)return;
+    if(nameEl)nameEl.value=b.name;setMuscleSel(muscleEl,b.muscle);
+    _pendingAddSets=b.sets.map(s=>({...BLANK_SET(),...s}));
   }
 }
 function saveAsTemplate(i){
@@ -1731,7 +2256,7 @@ function addEx(){
   const n=document.getElementById('new-ex-name')?.value.trim();
   const m=document.getElementById('new-ex-muscle')?.value;
   if(!n){alert('Enter name');return;}
-  const sets=_pendingAddSets&&_pendingAddSets.length?_pendingAddSets.map(s=>({...s})):[{r:'',kg:'',t:'',n:'',rpe:'',kg2:''}];
+  const sets=_pendingAddSets&&_pendingAddSets.length?_pendingAddSets.map(s=>({...s})):[{r:'',kg:'',t:'',n:'',rpe:'',kg2:'',d:''}];
   currentExercises.push({name:n,muscle:m,ssLabel:null,planned:null,sets,saved:false,alts:ALT_MAP[n]||[]});
   document.getElementById('new-ex-name').value='';
   const pickEl=document.getElementById('new-ex-pick');if(pickEl)pickEl.value='';
@@ -1758,7 +2283,7 @@ function setSSPair(i,otherName){
   }
   renderLogExercises();saveDraft();
 }
-function addSet(i){const l=currentExercises[i].sets.slice(-1)[0]||{};currentExercises[i].sets.push({r:'',kg:'',t:l.t||'',n:'',rpe:'',kg2:''});currentExercises[i].saved=false;renderLogExercises();saveDraft();}
+function addSet(i){const l=currentExercises[i].sets.slice(-1)[0]||{};currentExercises[i].sets.push({r:'',kg:'',t:l.t||'',n:'',rpe:'',kg2:'',d:l.d||''});currentExercises[i].saved=false;renderLogExercises();saveDraft();}
 function dupSet(i,si){const s={...currentExercises[i].sets[si]};currentExercises[i].sets.splice(si+1,0,s);currentExercises[i].saved=false;renderLogExercises();saveDraft();}
 function rmSet(i,si){if(currentExercises[i].sets.length<=1)return;currentExercises[i].sets.splice(si,1);renderLogExercises();saveDraft();}
 function rmEx(i){currentExercises.splice(i,1);renderLogExercises();saveDraft();}
@@ -1786,7 +2311,7 @@ function subEx(i){
 }
 function saveDraft(){
   const d=document.getElementById('log-date');const t=document.getElementById('log-type');
-  localStorage.setItem(DK,JSON.stringify({exercises:currentExercises,type:t?.value||'',date:d?.value||'',editingId,pain:currentPain,voiceNote:currentVoiceNote}));
+  localStorage.setItem(DK,JSON.stringify({exercises:currentExercises,type:t?.value||'',date:d?.value||'',editingId,pain:currentPain,voiceNote:currentVoiceNote,dayKey:currentLogDayKey}));
 }
 function getPrevHistory(exName){
   // Get last 5 sessions for this exercise, sorted best to worst by top weight
@@ -1902,6 +2427,7 @@ function renderLogExercises(){
       </div>
       <div class="set-extra">
         <label>RPE</label><input type="number" min="1" max="10" step="0.5" value="${s.rpe||''}" placeholder="–" onchange="eSet(${i},${si},'rpe',this.value)">
+        <label>Time</label><input type="text" value="${esc(s.d||'')}" placeholder="sec" style="width:64px;" onchange="eSet(${i},${si},'d',this.value)"><button class="set-btn" onclick="startSetTimer(${i},${si})" title="Start the timer for this time">▶</button>
         ${isUnilateral(ex.name)?`<label>Other side</label><input type="number" step="0.5" value="${s.kg2===''||s.kg2==null?'':s.kg2}" placeholder="kg" onchange="eSet(${i},${si},'kg2',parseKg(this.value))">`:''}
       </div>`).join('')}
       <div id="sv-${i}" class="saved-tag">${ex.saved?'✓ Saved':''}</div>
@@ -1954,24 +2480,24 @@ function saveWorkout(){
   }
   const beforeMap=buildExMap();
   const data=wLoad();
-  const w={id:editingId||('w'+Date.now()),date,time,endTime,durationMins,type,notes,recovery:rec,phase:getPhase(date),
+  const w={id:editingId||('w'+Date.now()),date,time,endTime,durationMins,type,notes,recovery:rec,phase:getPhase(date),dayKey:currentLogDayKey||undefined,
     pain:painJoint?{joint:painJoint,severity:painSev,note:painNote}:null,
     voiceNote:currentVoiceNote||null,
     exercises:currentExercises.map(ex=>({name:ex.name,muscle:ex.muscle,ssLabel:ex.ssLabel||null,
-      sets:ex.sets.filter(s=>s.r||s.kg||s.n).map(s=>({...s,kg:parseKg(s.kg)}))}))};
+      sets:ex.sets.filter(s=>s.r||s.kg||s.n||s.d).map(s=>({...s,kg:parseKg(s.kg)}))}))};
   if(editingId){const i=data.findIndex(x=>x.id===editingId);if(i>=0)data[i]=w;else data.push(w);}
   else data.push(w);
   data.sort((a,b)=>a.date.localeCompare(b.date));
   try{wSave(data);}catch(e){toast('⚠ Storage full — delete a voice note or photo, then retry');return;}
   localStorage.removeItem(DK);
   const prs=detectNewPRs(beforeMap,w);
-  editingId=null;currentExercises=[];currentPain={joint:'',severity:0,note:''};currentVoiceNote='';
+  editingId=null;currentExercises=[];currentPain={joint:'',severity:0,note:''};currentVoiceNote='';currentLogDayKey=null;
   syncToGSheet();
   if(prs.length){const shown=prs.slice(0,2).map(p=>p.name+' '+p.kg+'kg').join(', ');toast('🏆 New PR: '+shown+(prs.length>2?' +'+(prs.length-2)+' more':''));}
   else toast('✓ Workout saved');
   showPg('history');
 }
-function cancelEdit(){editingId=null;currentExercises=[];currentPain={joint:'',severity:0,note:''};currentVoiceNote='';localStorage.removeItem(DK);showPg('history');}
+function cancelEdit(){editingId=null;currentLogDayKey=null;currentExercises=[];currentPain={joint:'',severity:0,note:''};currentVoiceNote='';localStorage.removeItem(DK);showPg('history');}
 
 // ─── VOICE NOTE (V12) — MediaRecorder, capped at 60s, base64 on the workout ──
 let _vnRecorder=null,_vnChunks=[],_vnStream=null;
@@ -2169,6 +2695,7 @@ function renderRecItems(){
       </div>`;
     }).join('')}
   </div>
+  ${shoulderCardHTML(day)}
   <div class="card"><div class="field"><label>Day notes</label><textarea id="rec-notes" rows="3" placeholder="How did you feel? Sleep? Neck? Stress?">${day.dayNotes||''}</textarea></div></div>
   <button class="btn btn-y btn-full" onclick="saveRecoveryLog(this)" style="margin-bottom:8px;">${isPast?'💾 Update recovery log':'💾 Save recovery log'}</button>`;
 }
@@ -2217,6 +2744,7 @@ function saveRecoveryLog(btn,silent){
   });
   const notes=document.getElementById('rec-notes');
   if(notes)all[date].dayNotes=notes.value;
+  readShoulderInputs(all,date);
   rSave(all);
   syncToGSheet();
   renderRecStreak();renderIceBathAnalytics();
@@ -2342,7 +2870,7 @@ function calNav(dir){
   renderCalGrid();
 }
 
-const CAL_COLORS={Push:'var(--push)',Pull:'var(--pull)',Legs:'var(--legs)',UpperB:'var(--upb)',Mobility:'var(--mob)',Other:'var(--text2)'};
+const CAL_COLORS={Push:'var(--push)',Pull:'var(--pull)',Legs:'var(--legs)',UpperB:'var(--upb)',Mobility:'var(--mob)',Rehab:'#00B8B8',Other:'var(--text2)'};
 
 // ─── DRAG RESCHEDULE STATE ────────────────────────────────────────────────────
 let calDragWkId=null;
@@ -2611,13 +3139,14 @@ function saveCalDay(date){
   const cc=cLoad();cc[date]={type:sel?.value||'',note:note?.value||''};cSave(cc);
   renderCalGrid();
 }
-function startLogForDate(date,type){
-  const day=curProg()[{Push:'A',Pull:'B',Legs:'C',UpperB:'D',Mobility:'E'}[type]||'A'];
+function startLogForDate(date,type,key){
+  const _pr=curProg();const _dk=(key&&_pr[key])?key:(progKeys().find(k=>_pr[k].type===type)||null);
+  const day=_dk?_pr[_dk]:null;currentLogDayKey=_dk;
   if(day){
     currentExercises=day.exercises.map(ex=>({
       name:ex.name,muscle:ex.muscle,ssLabel:ex.ss||null,
       planned:{sets:ex.sets,reps:ex.reps,weight:ex.weight,tempo:ex.tempo,note:ex.note},
-      sets:Array.from({length:typeof ex.sets==='number'?ex.sets:3},()=>({r:'',kg:'',t:ex.tempo,n:''})),
+      sets:setsFromPlan(ex),
       saved:false,alts:ALT_MAP[ex.name]||[]
     }));
   } else currentExercises=[];
@@ -2635,7 +3164,7 @@ function renderCalUpcoming(){
     const dayName=d.toLocaleDateString('en-GB',{weekday:'long'});
     const dayNum=d.getDate();
     const color=CAL_COLORS[s.type]||'var(--text2)';
-    return`<div class="cal-upcoming-row" onclick="startLogForDate('${s.date}','${s.type}')">
+    return`<div class="cal-upcoming-row" onclick="startLogForDate('${s.date}','${s.type}','${s.key}')">
       <div class="cal-upcoming-date" style="color:${s.isNext?'var(--y)':'var(--text2)'};">${dayNum}</div>
       <div class="cal-upcoming-info">
         <div class="cal-upcoming-type">${s.isNext?'⬤ NEXT: ':''}<span class="badge ${s.type}">${s.type}</span></div>
@@ -2787,7 +3316,8 @@ function showDetail(id){
       <div style="font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;margin-bottom:6px;">${ex.name} <span style="color:var(--text2);font-weight:400;font-size:11px;">${ex.muscle}</span></div>
       ${ex.sets.map((s,i)=>`<div style="display:flex;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border);align-items:center;flex-wrap:wrap;">
         <span style="color:var(--text3);font-family:'Barlow Condensed',sans-serif;font-weight:700;min-width:16px;">${i+1}</span>
-        <span style="font-weight:600;">${s.r||'—'} ${s.kg?'@ '+s.kg+'kg':''}</span>
+        <span style="font-weight:600;">${s.r||(s.d?'':'—')} ${s.kg?'@ '+s.kg+'kg':''}</span>
+        ${s.d?`<span style="color:var(--blue);font-size:11px;font-weight:700;">⏱ ${esc(s.d)}s</span>`:''}
         ${s.kg2?`<span style="color:var(--text2);font-size:10px;">(other side ${s.kg2}kg)</span>`:''}
         ${s.rpe?`<span style="color:var(--amber);font-size:10px;font-weight:700;">RPE ${s.rpe}</span>`:''}
         ${s.t?`<span style="color:var(--text2);">${s.t}</span>`:''}
@@ -2838,9 +3368,9 @@ function editWk(id){
   const w=wLoad().find(x=>x.id===id);if(!w)return;
   editingId=id;
   currentExercises=w.exercises.map(ex=>({name:ex.name,muscle:ex.muscle,ssLabel:ex.ssLabel||null,planned:null,
-    sets:ex.sets.length?ex.sets.map(s=>({...s,rpe:s.rpe||'',kg2:s.kg2===''||s.kg2==null?'':s.kg2})):[{r:'',kg:'',t:'',n:'',rpe:'',kg2:''}],saved:true,alts:ALT_MAP[ex.name]||[]}));
+    sets:ex.sets.length?ex.sets.map(s=>({...s,rpe:s.rpe||'',kg2:s.kg2===''||s.kg2==null?'':s.kg2})):[{r:'',kg:'',t:'',n:'',rpe:'',kg2:'',d:''}],saved:true,alts:ALT_MAP[ex.name]||[]}));
   currentPain=w.pain?{...w.pain}:{joint:'',severity:0,note:''};
-  currentVoiceNote=w.voiceNote||'';
+  currentVoiceNote=w.voiceNote||'';currentLogDayKey=w.dayKey||null;
   document.querySelectorAll('.overlay').forEach(o=>o.remove());
   renderLogPage(w.type);
   setTimeout(()=>{
@@ -3177,7 +3707,7 @@ function renderPRList(prs){
 }
 
 function renderVolChart(data){
-  const tc={};const cols={Push:'255,77,0',Pull:'0,102,255',Legs:'139,0,255',UpperB:'0,170,68',Mobility:'255,136,0',Other:'100,100,100'};
+  const tc={};const cols={Push:'255,77,0',Pull:'0,102,255',Legs:'139,0,255',UpperB:'0,170,68',Mobility:'255,136,0',Rehab:'0,184,184',Other:'100,100,100'};
   data.forEach(w=>{const t=w.type||'Other';tc[t]=(tc[t]||0)+w.exercises.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(+s.r||0)*(+s.kg||0),0),0);});
   const el=document.getElementById('volChart');if(!el)return;
   if(volCh)volCh.destroy();
@@ -3324,7 +3854,7 @@ function renderProgHeatmap(){
 }
 
 const PROG_TYPES=['Push','Pull','Legs','UpperB'];
-const PROG_TYPE_COLORS={Push:'#FF4D00',Pull:'#0066FF',Legs:'#8B00FF',UpperB:'#00AA44',Mobility:'#FF8800',Other:'#888888'};
+const PROG_TYPE_COLORS={Push:'#FF4D00',Pull:'#0066FF',Legs:'#8B00FF',UpperB:'#00AA44',Mobility:'#FF8800',Rehab:'#00B8B8',Other:'#888888'};
 // 16-color palette for multi-line charts
 const CHART_PALETTE=['#FF2D2D','#0066FF','#FF8800','#00AA44','#8B00FF','#00B8B8','#FFD600','#FF6B9D','#00CC88','#FF5500','#7B68EE','#20B2AA','#FF1493','#32CD32','#FF8C00','#9370DB'];
 const progChartTextColor=()=>isDark?'#CCCCCC':'#555555';
@@ -3471,6 +4001,12 @@ function renderProgressPage(){
         <div id="progTypeBars2"></div>
       </div>
 
+      <!-- SHOULDER PAIN -->
+      <div class="card">
+        <div class="section-title" style="margin-top:0;">Shoulder Pain — weekly average (0–10)</div>
+        <div class="chart-wrap" style="height:180px;"><canvas id="progShoulder"></canvas></div>
+      </div>
+
       <!-- SESSION LENGTH -->
       <div class="card">
         <div class="section-title" style="margin-top:0;">Session Length — last 20</div>
@@ -3500,6 +4036,7 @@ function renderProgressPage(){
   renderProgInsights2();
   renderProgLenChart();
   renderProgHeatmap();
+  renderProgShoulder();
 }
 
 function switchProgType(type,btn){
@@ -4195,7 +4732,7 @@ function restoreFromGSheet(){
     if(d.workouts)wSave(d.workouts);
     if(d.recovery)rSave(d.recovery);
     if(d.profile){const p=pLoad();pSave({...p,...d.profile,gsheetUrl:p.gsheetUrl});}
-    migrateData(true);
+    migrateData(true);injectRehabHistory(true);restampPhases();
     alert(`✅ Restored from Google Sheets: ${(d.workouts||[]).length} workouts · ${Object.keys(d.recovery||{}).length} recovery days`);
     renderHistoryPage();
   }).catch(e=>{
@@ -4219,7 +4756,7 @@ function restoreJSON(){
       if(d.workouts)wSave(d.workouts);
       if(d.recovery)rSave(d.recovery);
       if(d.profile){const p=pLoad();pSave({...p,...d.profile,gsheetUrl:p.gsheetUrl||d.profile.gsheetUrl||''});}
-      migrateData(true);syncToGSheet();
+      migrateData(true);injectRehabHistory(true);restampPhases();syncToGSheet();
       alert(`✅ Restored: ${(d.workouts||[]).length} workouts · ${Object.keys(d.recovery||{}).length} recovery days`);
       renderHistoryPage();
     }catch(e){alert('Error: '+e.message);}};r.readAsText(file);};inp.click();
@@ -4240,9 +4777,10 @@ function exportTxt(){
   txt+=`\nRECOVERY LOG\n`;
   Object.keys(all).sort().reverse().forEach(d=>{
     const day=all[d];const done=REC_ITEMS.filter(ri=>day[ri.id]?.done);
-    if(!done.length&&!day.dayNotes)return;
+    if(!done.length&&!day.dayNotes&&!day.shoulder)return;
     txt+=`\n${fmtD(d)}\n`;
     done.forEach(ri=>txt+=`  ✓ ${ri.label}${all[d][ri.id]?.note?' — '+all[d][ri.id].note:''}\n`);
+    if(day.shoulder)txt+=`  Shoulder pain (waking/exercise/daytime): ${day.shoulder.w===''?'–':day.shoulder.w} / ${day.shoulder.e===''?'–':day.shoulder.e} / ${day.shoulder.d===''?'–':day.shoulder.d}\n`;
     if(day.dayNotes)txt+=`  Notes: "${day.dayNotes}"\n`;
   });
   const a=document.createElement('a');
@@ -4312,13 +4850,15 @@ function seed(){
 document.addEventListener('DOMContentLoaded',()=>{
   seed();
   migrateData();
+  injectRehabHistory();restampPhases();
+  document.getElementById('float-presets').innerHTML=timerPresetsHTML(true);
   // Check draft
   try{
     const dr=JSON.parse(localStorage.getItem(DK)||'null');
     if(dr&&dr.exercises&&dr.exercises.length>0){
       if(confirm('You have an unsaved workout draft. Continue it?')){
         currentExercises=dr.exercises;editingId=dr.editingId||null;
-        currentPain=dr.pain||{joint:'',severity:0,note:''};currentVoiceNote=dr.voiceNote||'';
+        currentPain=dr.pain||{joint:'',severity:0,note:''};currentVoiceNote=dr.voiceNote||'';currentLogDayKey=dr.dayKey||null;
         showPg('log');
         setTimeout(()=>{
           if(dr.date){const d=document.getElementById('log-date');if(d)d.value=dr.date;}
@@ -4333,7 +4873,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 if('serviceWorker' in navigator && location.hostname !== 'www.claudeusercontent.com'){
   window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js?v=10',{updateViaCache:'none'}).then(reg=>{
+    navigator.serviceWorker.register('./sw.js?v=11',{updateViaCache:'none'}).then(reg=>{
       reg.update();
       if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});}
       reg.addEventListener('updatefound',()=>{
