@@ -1,0 +1,19 @@
+# Bash Training — Netlify config. No build step: the site is the static files in the repo root,
+# plus one serverless function (netlify/functions/garmin.mjs) served at /api/garmin.
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  directory = "netlify/functions"
+
+# the service worker must never be cached by the CDN, or installed copies cannot update
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"

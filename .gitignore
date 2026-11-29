@@ -1,0 +1,15 @@
+# secrets and health data — never commit
+.env
+.env.*
+*.env
+netlify/.env
+.netlify/
+node_modules/
+garmin-data/
+shapes.private.*
+# local-only briefs and personal exports
+GARMIN_INTEGRATION_BRIEF.md
+SAVED REPORT*/
+bash_training_backup_*.json
+bash_report_*.txt
+.DS_Store

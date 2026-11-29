@@ -1,4 +1,4 @@
-const CACHE = 'bash-v13';
+const CACHE = 'bash-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,8 @@ self.addEventListener('message', e => {
   if (e.data?.type === 'SKIP_WAITING') self.skipWaiting();
 });
 self.addEventListener('fetch', e => {
+  // Garmin (and any other API) responses are health data and must always be live: never cached, never served stale
+  if (e.request.method !== 'GET' || /\/api\//.test(new URL(e.request.url).pathname)) return;
   if (e.request.destination === 'document' || e.request.url.endsWith('index.html')) {
     e.respondWith(fetch(e.request).then(res => {
       const clone = res.clone();
