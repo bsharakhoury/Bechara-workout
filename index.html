@@ -659,7 +659,7 @@ function guessMuscle(name){for(const[r,m]of MUSCLE_GUESS)if(r.test(name))return 
 
 // ─── V12 ADDITIONS — plates, warm-up, 1RM, tonnage, readiness, cues, status ──
 const APP_VERSION='V14';
-const APP_BUILD='2026-11-29b';
+const APP_BUILD='2026-11-29c';
 const DEFAULT_PLATES=[25,20,15,10,5,2.5,1.25]; // kg per side, standard Olympic set
 const DEFAULT_BAR=20;
 const UNI_RX=/single-leg|single-arm|bulgarian|unilateral|per leg|per arm|each side|split squat/i;
@@ -1283,9 +1283,9 @@ const PROGS={
  // ─── Stage 1 — Re-entry (Nov 30 → Dec 20 earliest). Legs ~70% of P3, rehab + arms, no loaded overhead. ───
  Phase6:{
   _order:['A','B','C','D','E'],
-  A:{label:'Day A — Legs A (Mon)',type:'Legs',warmup:'Couch stretch 60 s each · single-leg glute bridge 2×10 each · clamshells 2×15 · cat-cow 10 · 10 min',exercises:S1_LEGS_A()},
+  A:{label:'Day A — Legs A (Mon)',type:'Legs',warmup:'Couch stretch 60 s each · single-leg glute bridge 2×10 each · clamshells 2×15 · cat-cow 10 · 10 min. Loads read week 1 / week 2 / week 3 — add only while mornings stay at 3 or below; repeat a week’s loads if the week is repeated.',exercises:S1_LEGS_A()},
   B:{label:'Day B — Shoulder Rehab + Upper Accessories (Tue)',type:'Rehab',warmup:'Block 1 = rehab Phase 2 session (~25 min): effort 5–6 / 10, 3 s lowering, pain 3 or below. Block 2 = accessories (~25 min). Add-ons live on tab F.',exercises:S1_REHAB_ACC()},
-  C:{label:'Day C — Legs B (Thu)',type:'Legs',warmup:'Couch stretch 60 s each · single-leg glute bridge 2×10 each · clamshells 2×15 · cat-cow 10 · 10 min',exercises:S1_LEGS_B()},
+  C:{label:'Day C — Legs B (Thu)',type:'Legs',warmup:'Couch stretch 60 s each · single-leg glute bridge 2×10 each · clamshells 2×15 · cat-cow 10 · 10 min. Loads read week 1 / week 2 / week 3 — add only while mornings stay at 3 or below; repeat a week’s loads if the week is repeated.',exercises:S1_LEGS_B()},
   D:{label:'Day D — Mobility, bridge version (Fri)',type:'Mobility',warmup:'Held until later: banded shoulder dislocates (Stage 3) · inchworm to plank (Stage 2) · Jefferson curl (until a physio clears neck + lower back) · scorpion stretch unless the range stays small and pain-free.',exercises:S1_MOB()},
   E:{label:'Day E — Shoulder Rehab + Upper Accessories (Sat)',type:'Rehab',warmup:'Same as Tuesday. Next-morning rule: waking pain 2+ points above your 7-day baseline = repeat last week’s loads, no progression.',exercises:S1_REHAB_ACC()},
   F:{label:'Add-ons (test-gated)',type:'Rehab',warmup:'Only after the 3 gate tests are all 3/10 or below, right vs left. Add ONE exercise at a time, 3–4 days apart. Start 2 sets at ~50% of P3 load, 2–3 reps in reserve, 3 s lowering. Pass = pain 3 or below during, settles within 24 h, next morning no more than 1 above baseline. Two passes in a row → add the 3rd set OR ~5–10% load, never both. Fail → drop it, retry in 2 weeks lighter. Max 2 new upper exercises active, ~8 added sets / week.',exercises:[
@@ -1817,7 +1817,129 @@ function renderProgShoulder(){
 }
 
 // ─── V14: time-per-set, program/exercise picker helpers ──────────────────────
-function progKeys(){return progKeysOf(curProg());}
+
+// ─── V14.2: browse ANY phase's program + the full coach plan (rules, gates, schedule) on the Program page ───
+let viewPhaseId=null; // null = the active phase; otherwise preview another phase's program (read-only)
+function viewProg(){return (viewPhaseId&&PROGS[viewPhaseId])?PROGS[viewPhaseId]:curProg();}
+function setViewPhase(id){
+  viewPhaseId=(id&&id!==currentPhase().id)?id:null;
+  const k=progKeys();if(!k.includes(currentDayKey))currentDayKey=k[0];
+  renderProgramPage();
+}
+function programViewBarHTML(){
+  const cur=currentPhase().id,sel=viewPhaseId||cur;
+  const ids=PHASES.map(p=>p.id).filter(id=>PROGS[id]&&id!=='Phase1'&&id!=='Phase2');
+  const opts=ids.map(id=>{const p=phaseById(id);return`<option value="${id}"${id===sel?' selected':''}>${esc(p.name)} · ${fmtD(p.start,true)}${id===cur?' · NOW':''}</option>`;}).join('');
+  const ph=phaseById(sel);
+  return`<div class="card" style="padding:10px 12px;">
+    <div style="font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--text2);margin-bottom:4px;">Program shown</div>
+    <select onchange="setViewPhase(this.value)" style="font-size:13px;padding:8px 10px;width:100%;">${opts}</select>
+    ${viewPhaseId?`<div class="taper-banner" style="margin:8px 0 0;">👁 Preview only — <strong>${esc(ph.name)}</strong> starts ${fmtD(ph.start)}${STAGE_CHAIN.includes(ph.id)?' at the earliest (it unlocks on test results)':''}. You’re currently in ${esc(currentPhase().name)}. <span style="text-decoration:underline;cursor:pointer;" onclick="setViewPhase(null)">Back to now</span></div>`:''}
+  </div>`;
+}
+function coachPlanHTML(){
+  const tb=(head,rows)=>`<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:11px;line-height:1.35;"><thead><tr>${head.map(h=>`<th style="text-align:left;padding:5px 6px;border-bottom:2px solid var(--border2);font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.4px;color:var(--text2);">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td style="padding:5px 6px;border-bottom:1px solid var(--border);vertical-align:top;${i===0?'font-weight:700;':''}">${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const ol=a=>`<ol style="margin:4px 0 0 18px;padding:0;font-size:12px;line-height:1.5;">${a.map(x=>`<li style="margin-bottom:4px;">${x}</li>`).join('')}</ol>`;
+  const ul=a=>`<ul style="margin:4px 0 0 18px;padding:0;font-size:12px;line-height:1.5;">${a.map(x=>`<li style="margin-bottom:4px;">${x}</li>`).join('')}</ul>`;
+  const sec=(title,body,open)=>`<details${open?' open':''} style="border-top:1px solid var(--border);padding:8px 0;"><summary style="cursor:pointer;font-weight:700;font-size:13px;">${title}</summary><div style="margin-top:8px;">${body}</div></details>`;
+  return`<div class="card">
+    <div class="section-title" style="margin-top:0;">📋 Rehab coach plan — rules, gates, schedule</div>
+    <div style="font-size:11px;color:var(--text2);margin-bottom:6px;">Return-to-Training Plan · 29 Nov 2026 · tap a section to open it.</div>
+    ${sec('Where things stand',ul([
+      '<b>Pain began</b> ~11 Aug 2026 (week 7 of the 12-week Phase 3). Waking pain fell from <b>5.9/10 to 1.0/10</b> over six weeks of rehab since 20 Oct.',
+      '<b>Location:</b> lateral + posterior deltoid, mid-arm (deltoid insertion and triceps area), lower triceps toward the elbow.',
+      '<b>Provoked by:</b> side raise, overhead raise, elbows raised from 90° with hands in front, cross-body reach to the opposite shoulder, rotation at some angles. <b>Front raise is pain-free.</b>',
+      '<b>Neck:</b> locked into the traps for a few days in early November, settled since.',
+      '<b>Rehab so far:</b> Phase 1 (isometrics, scapular control, neck + thoracic) 25 days, 20 Oct–23 Nov · Phase 2 (cuff + scapular strengthening) from 24 Nov.',
+      '<b>Spine flags:</b> C6/C7 protocol on every squat, deadlift and RDL variant · lower-back flag 24 Jun · deadlift skipped on days the neck is symptomatic.',
+      '<b>Working hypothesis, not a diagnosis:</b> rotator-cuff-related shoulder pain with posterior arm / triceps long-head involvement. <b>No in-person exam recorded.</b>']))}
+    ${sec('What Phase 3 loaded (why the next block is built differently)',tb(['Exposure','Sets / wk','Where'],[
+      ['Overhead + vertical-pull sets','28','Shoulder press 3+3, lateral raise 3+3, pull-ups 3+3, lat pulldown 4, pullovers 3+3 — on Push, Pull and Upper B'],
+      ['Triceps-involved sets','25','Skull crusher 3, close-grip press 3, rope pushdown 3 + 16 chest/shoulder pressing sets'],
+      ['Max-rep sets','6','Wide + neutral pull-ups 3 each, to failure'],
+      ['Same pattern twice a week','2 days','Shoulder press + lateral raise on BOTH Push and Upper B'],
+      ['Loaded end-range stretch','9','Straight-arm pullover 3, cable pullover 3, cable fly 3'],
+      ['Deload weeks','0','None written into the 12 weeks — onset came in week 7'],
+      ['New in Phase 3','–','Close-grip press, T-bar row, rear-delt cable fly, 90/90 external rotation, preacher curl, skull crusher up to 25–30 kg']])+'<div style="font-size:11px;color:var(--text2);margin-top:6px;">None of this proves a cause — it describes the exposure the new block should reduce.</div>')}
+    ${sec('The 9 rules for the return (every stage)',ol([
+      '<b>Legs and core return first and fastest</b>; they are not restricted.',
+      '<b>Stage dates are earliest dates.</b> Each stage unlocks on test results, not the calendar.',
+      '<b>No more than two days a week</b> with loaded overhead work (presses above shoulder height, pull-ups, pulldowns, pullovers). Phase 3 had three.',
+      '<b>Add one new shoulder-loaded exercise at a time</b>, and wait for the next morning before adding another.',
+      'Use <b>neutral grips</b>, elbows within 45° of the body on presses, and raises in the <b>scapular plane</b> (30° in front of the body) until Stage 3.',
+      '<b>No failure sets on upper-body lifts until Stage 4.</b> Leave 3–4 reps in reserve in week 1, 2–3 in week 2, then 1–2.',
+      '<b>Deload every fourth week:</b> loads down 30%, same exercises.',
+      '<b>Rehab work stays in every stage:</b> 10 minutes of cuff and scapular work (external rotation, face pull, prone Y and T) at the start of each upper session.',
+      '<b>Standing rules stay:</b> deadlift in plate weight (add the 20 kg bar), C6/C7 protocol on squat/deadlift/RDL variants, fixed superset pairs, barefoot.']),true)}
+    ${sec('Roadmap — 4 gated stages',tb(['Stage','Dates (earliest)','What happens','Gate to enter'],[
+      ['1 Re-entry','30 Nov – 20 Dec','Legs back at ~70%, rehab work and arms, no loaded overhead','Starting point'],
+      ['2 Pull &amp; press','21 Dec – 17 Jan','Pulling returns, light neutral-grip press, week 4 is a deload','~4 weeks since 24 Nov · 3 tests at 3 or below · mornings 3 or below · no flare in Stage 1'],
+      ['3 Rebuild the split','18 Jan – 28 Feb','Each Phase 3 day back in modified form, overhead on 2 days','3 tests at 2 or below · side raise to 90° painless'],
+      ['4 Full return','From 1 Mar 2027','Original lifts return, build to Phase 3 loads, no failure sets','Stage 3 held 3+ weeks pain-free · tests at 2 · physio clearance for barbell bench and pull-ups']])+'<div style="font-size:11px;color:var(--text2);margin-top:6px;">If a gate is not met on the date shown, the stage repeats until it is, and every later date moves with it.</div>')}
+    ${sec('Gates — the 3 movement tests',tb(['Test','How','Pass'],[
+      ['Cross-body reach','Right hand to the left shoulder','3/10 or below, within 1 point of the left'],
+      ['Elbows-up at 90°','Elbows bent 90°, hands in front, raise both elbows','3/10 or below'],
+      ['Side raise','Arm out to the side, thumb up, no weight','3/10 or below, no painful arc between 60° and 120°']])
+      +'<div style="font-size:12px;line-height:1.5;margin-top:8px;">Test the right arm against the left, <b>before training, 3 slow reps each, every 4–5 days.</b> Waking pain alone never unlocks a stage.<br><b>For Stage 4:</b> the tests must score 2 or below, and resisted external rotation (elbow at the side), resisted elbow extension and passive external rotation must match the left side.</div>')}
+    ${sec('Pain rules (every session)',ul([
+      '<b>0–3/10 during a session is fine.</b> 4–5 is acceptable only if it settles within 24 hours. <b>Above 5, stop that exercise.</b>',
+      '<b>Next-morning rule:</b> waking pain 2 or more points above the 7-day baseline (now 1) = repeat last week’s loads, do not progress.',
+      '<b>Two flares in a row = drop back one stage.</b>',
+      'If the tests do not reach 3 or below by the Stage 2 date, or a flare repeats, <b>get an in-person exam</b> (sports physio or sports doctor) before pressing or overhead work.']))}
+    ${sec('Weekly schedule',tb(['Day','Stage 1 (30 Nov–20 Dec)','Stage 2 (21 Dec–17 Jan)','Stages 3 &amp; 4 (from 18 Jan)'],[
+      ['Mon','Legs A','Legs A','Push (Day A)'],
+      ['Tue','Shoulder rehab + upper accessories','Pull (Day B, bridge)','Pull (Day B)'],
+      ['Wed','Off','Off','Off'],
+      ['Thu','Legs B','Upper B (bridge)','Legs (Day C)'],
+      ['Fri','Mobility (Day E, bridge)','Mobility + cuff prehab','Upper B (Day D)'],
+      ['Sat','Shoulder rehab + upper accessories','Legs B','Mobility (Day E, shoulder version)'],
+      ['Sun','Off','Off','Off'],
+      ['Loaded overhead days','0','2 (Tue, Thu)','2 (Tue, Fri)']])+'<div style="font-size:11px;color:var(--text2);margin-top:6px;">From Stage 2 the rehab work becomes a 10-minute warm-up on every upper day. Stages 1–2 use two leg days a week because the upper body is limited.</div>')}
+    ${sec('Stage 1 upper-body add-ons — how each one is decided',tb(['Area','Add from week 1','Add from week 2','Keep out until'],[
+      ['Back','Chest-supported row (neutral grip, elbows ~45°) · seated cable row (neutral grip) · 2×10–12 at ~50% of Phase 3 load','Single-arm supported DB row · third set','Lat pulldown + pull-ups (Stage 2) · straight-arm pullover (Stage 3)'],
+      ['Chest','Nothing','Neutral-grip DB floor press 2×10 (~10 kg each) · standing cable press at chest height, short range','Barbell bench, deep DB press, pec deck, cable fly (Stage 3–4)'],
+      ['Triceps','Keep the light neutral-grip rope pushdown','Pushdown to 3 sets','Skull crushers, overhead extensions, close-grip press (Stage 3)'],
+      ['Shoulders','Keep rehab work: external rotation, scaption to 90°, Y and T raises','Rear-delt fly stays','Lateral raise above 60°, any overhead press, landmine press (Stage 2–3)']])
+      +'<div style="font-size:11px;color:var(--text2);margin:6px 0;">Only after all 3 gate tests are 3/10 or below, right vs left. If any test is 4+, stay with the plan and retest in a week.</div>'
+      +ol(['Add <b>one</b> new exercise at a time, 3–4 days apart, so a flare can be traced.','Start with <b>2 sets at ~50%</b> of the Phase 3 load, 2–3 reps in reserve, 3-second lowering.','<b>Passes</b> if pain during the set is 3/10 or below, it settles within 24 h, and next-morning pain is no more than 1 above baseline (~1/10).','After <b>two passes in a row</b>, add the third set OR ~5–10% load — never both in one week.','If it fails: drop it at once, go back a step, retry in two weeks at a lower load.','Budget: no more than <b>2 new upper-body exercises active</b> at once and ~<b>8 added sets a week</b> in Stage 1.']))}
+    ${sec('Stage 3 → 4: what returns, lift by lift',tb(['Day','Phase 3 lift','Stage 3 version','Stage 4 return / target'],[
+      ['Mon Push','Flat barbell chest press (≤70 kg)','Neutral-grip flat DB press 15→20 kg each; barbell from 30 kg only once tests are 2 or below','Barbell from 30 kg → toward 70 kg'],
+      ['Mon Push','Incline DB press (~22.5 each)','Neutral-grip incline 17.5→22.5 each','Pronated grip allowed; 22.5–25 each'],
+      ['Mon Push','Skull crusher + close-grip press SS','Skull crusher alone 15→20 kg; no close-grip press','Close-grip press returns; superset only if the triceps is quiet'],
+      ['Mon Push','Cable fly','Short range 2×12, never behind the shoulder line','Full range if the front of the shoulder stays quiet'],
+      ['Tue Pull','Wide-grip pull-ups (max reps)','Neutral pulldown 55→67.5 kg + assisted neutral-grip pull-ups','Wide pull-ups 3×5–6, not to failure; bodyweight reps only in Stage 4'],
+      ['Tue Pull','Seated cable row (55–94)','55→70 kg','Toward 94 kg'],
+      ['Tue Pull','Straight-arm pullover (15–44)','Short range 15→25 kg','34–44 kg only if no overhead-stretch pain'],
+      ['Tue Pull','Face pull','Elbows 60–70°','High face pull, elbows up'],
+      ['Tue Pull','Cable external rotation','At 45° abduction','90/90 position'],
+      ['Thu Legs','Smith front squat','Strap or "zombie" front squat, tested with an empty bar','Cross-grip front squat last, once the strap version is pain-free'],
+      ['Thu Legs','Deadlift (65/80/85)','Back at 65/80/85 kg','Toward 100 kg'],
+      ['Thu Legs','All other leg lifts','Back at Phase 3 numbers','Progress ~5% a week'],
+      ['Fri Upper B','Standing DB shoulder press (8–12.5 each)','Half-kneeling then standing, neutral grip, 8→12.5 kg each','Standing, pronated grip if tests allow'],
+      ['Fri Upper B','Lateral raise (3–5 kg)','Cable or DB to 60° then 90° at 3–5 kg','Full raise at 3–5 kg'],
+      ['Fri Upper B','Cable pullover','Dropped','Not returned — vertical pulling stays on Tuesday'],
+      ['Fri Upper B','Preacher curl, rear-delt fly, rope pushdown, carries','As in Phase 3','As in Phase 3']])+'<div style="font-size:11px;color:var(--text2);margin-top:6px;">No single lift returns until its Stage 3 version has been pain-free for 3 weeks.</div>')}
+    ${sec('Design changes for the next full block',ol([
+      '<b>Cap overhead + vertical-pull volume at 18–20 sets a week, on two days.</b> Phase 3 had 28 on three days.',
+      '<b>Shoulder press and lateral raise on Upper B only.</b>',
+      '<b>Vertical pulling on Pull day only</b> — drop the cable pullover from Upper B.',
+      '<b>Separate the skull crusher from the close-grip press</b>, cap direct triceps at ~9 sets a week.',
+      '<b>Replace max-rep pull-ups with 1–2 reps in reserve</b>; one max set only every 4th week.',
+      '<b>Add 10 minutes of cuff + scapular work</b> to Push and Upper B.',
+      '<b>Deload every 4th week at ~70%.</b>',
+      '<b>Retire banded shoulder dislocates;</b> Jefferson curls bodyweight only, and only if a physio clears neck + lower back (coach’s decision with the physio).',
+      '<b>Re-test the three gates monthly.</b>']))}
+    ${sec('Open questions for the coach',ol([
+      '<b>Equipment:</b> is a hack squat, T-bar row, landmine and Smith machine with straps available?',
+      '<b>Leg frequency:</b> are two leg days a week OK in Stages 1–2?',
+      '<b>Where the next block starts:</b> at Stage 3 (~18 Jan) or later if the gates are not met?',
+      '<b>Banded dislocates and Jefferson curls:</b> keep or retire?',
+      '<b>In-person exam:</b> would the coach support a physio / sports-doctor exam before Stage 3?'])
+      +'<div style="font-size:12px;margin-top:8px;"><b>Still owed to the plan:</b> first scores on the three gate tests · current leg loads · names of the two oblique/back exercises added 9–11 Nov.</div>')}
+  </div>`;
+}
+
+function progKeys(){return progKeysOf(viewProg());}
 // "30–45 sec hold" → "30–45" · "2 min" → "120" · "1–2 min" → "60–120" · "10 × 5s hold" → "" (that is reps)
 function timeSpec(txt){
   const s=String(txt||'');
@@ -1933,7 +2055,7 @@ function renderProgramPage(){
     progDayAuto=true;const t=todayStr();const logged=wLoad().find(w=>w.date===t);
     const nx=logged?null:getNextSessions(1,0)[0];const k=nx&&nx.key;if(k)currentDayKey=k;
   }
-  if(!curProg()[currentDayKey])currentDayKey=progKeys()[0];
+  if(!viewProg()[currentDayKey])currentDayKey=progKeys()[0];
   const cp=currentPhase();
   const eyebrow=phaseDone(cp)?`Phase ${cp.n} · Complete`:`Phase ${cp.n} · Week ${phaseWeek(cp)}`;
   const sub=`${fmtD(cp.start,true)} → ${fmtD(cp.until,true)} · ${cp.weeks} weeks · ${phaseDone(cp)?'done — next phase not configured yet':phaseWeek(cp)+'/'+cp.weeks+' complete'}`;
@@ -1948,15 +2070,17 @@ function renderProgramPage(){
       ${programBannersHTML()}
       ${todayStripHTML()}
       ${shoulderStatusHTML()}
+      ${programViewBarHTML()}
       <div class="tabs-wrap" id="prog-tabs-wrap">
         <div class="tabs">
-          ${progKeys().map(k=>`<div class="tab${k===currentDayKey?' on':''}" onclick="switchDay('${k}',this)">${curProg()[k].label.replace('Day ','')}</div>`).join('')}
+          ${progKeys().map(k=>`<div class="tab${k===currentDayKey?' on':''}" onclick="switchDay('${k}',this)">${viewProg()[k].label.replace('Day ','')}</div>`).join('')}
         </div>
       </div>
       <div id="prog-content"></div>
       ${timerHTML()}
-      <button class="btn btn-y btn-full" onclick="startFromProg()" id="start-prog-btn" style="margin-top:4px;font-size:15px;">▶ Start ${curProg()[currentDayKey].type} Session</button>
+      ${viewPhaseId?`<button class="btn btn-ghost btn-full" onclick="setViewPhase(null)" style="margin-top:4px;">← Back to today’s program</button>`:`<button class="btn btn-y btn-full" onclick="startFromProg()" id="start-prog-btn" style="margin-top:4px;font-size:15px;">▶ Start ${viewProg()[currentDayKey].type} Session</button>`}
       <div style="height:10px;"></div>
+      ${coachPlanHTML()}
     </div>`;
   renderProgContent();updateRepBtn();
 }
@@ -1977,7 +2101,7 @@ function tagH(t){
   return'';
 }
 function renderProgContent(){
-  const day=curProg()[currentDayKey];
+  const day=viewProg()[currentDayKey];
   let h=`<div class="alert-red" style="margin-bottom:10px;"><strong>Warmup:</strong> ${day.warmup}</div><div id="prog-ex-list">`;
   day.exercises.forEach((ex,i)=>{
     const isSS=ex.tags.includes('ss');
@@ -2016,14 +2140,14 @@ function dragOver(e,i,ctx){e.preventDefault();document.querySelectorAll('.ex-car
 function dragDrop(e,i,ctx){
   e.preventDefault();
   if(dragIdx===null||dragIdx===i)return;
-  if(ctx==='prog'){const a=curProg()[currentDayKey].exercises;const[m]=a.splice(dragIdx,1);a.splice(i,0,m);renderProgContent();}
+  if(ctx==='prog'){const a=viewProg()[currentDayKey].exercises;const[m]=a.splice(dragIdx,1);a.splice(i,0,m);renderProgContent();}
   else if(ctx==='log'){const[m]=currentExercises.splice(dragIdx,1);currentExercises.splice(i,0,m);renderLogExercises();}
   dragIdx=null;
 }
 function dragEnd(e){e.target.classList.remove('dragging');document.querySelectorAll('.ex-card,.log-ex').forEach(el=>el.classList.remove('drag-over'));dragIdx=null;}
 
 function startFromProg(){
-  const day=curProg()[currentDayKey];
+  const day=viewProg()[currentDayKey];
   currentExercises=day.exercises.map(ex=>({
     name:ex.name,muscle:ex.muscle,ssLabel:ex.ss||null,
     planned:{sets:ex.sets,reps:ex.reps,weight:ex.weight,tempo:ex.tempo,note:ex.note},
@@ -3140,7 +3264,7 @@ function saveCalDay(date){
   renderCalGrid();
 }
 function startLogForDate(date,type,key){
-  const _pr=curProg();const _dk=(key&&_pr[key])?key:(progKeys().find(k=>_pr[k].type===type)||null);
+  const _pr=curProg();const _dk=(key&&_pr[key])?key:(progKeysOf(_pr).find(k=>_pr[k].type===type)||null);
   const day=_dk?_pr[_dk]:null;currentLogDayKey=_dk;
   if(day){
     currentExercises=day.exercises.map(ex=>({
@@ -4884,7 +5008,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 if('serviceWorker' in navigator && location.hostname !== 'www.claudeusercontent.com'){
   window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js?v=12',{updateViaCache:'none'}).then(reg=>{
+    navigator.serviceWorker.register('./sw.js?v=13',{updateViaCache:'none'}).then(reg=>{
       reg.update();
       if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});}
       reg.addEventListener('updatefound',()=>{
