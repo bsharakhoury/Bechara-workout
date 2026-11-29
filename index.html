@@ -659,7 +659,7 @@ function guessMuscle(name){for(const[r,m]of MUSCLE_GUESS)if(r.test(name))return 
 
 // ─── V12 ADDITIONS — plates, warm-up, 1RM, tonnage, readiness, cues, status ──
 const APP_VERSION='V14';
-const APP_BUILD='2026-11-29';
+const APP_BUILD='2026-11-29b';
 const DEFAULT_PLATES=[25,20,15,10,5,2.5,1.25]; // kg per side, standard Olympic set
 const DEFAULT_BAR=20;
 const UNI_RX=/single-leg|single-arm|bulgarian|unilateral|per leg|per arm|each side|split squat/i;
@@ -801,7 +801,7 @@ const progKeysOf=pr=>Object.keys(pr).filter(k=>/^[A-Z]$/.test(k));
 function phaseOrder(ph){const pr=progOf(ph);return pr._order||progKeysOf(pr);}
 function dayLabel(pr,k){return pr[k].label.replace(/^Day [A-Z] — /,'');}
 // Next sessions follow the ACTIVE phase's own order (each day has a key A–F and a type). Crossing into the next phase restarts at its first day.
-function getNextSessions(count=14,startOffset=1){
+function getNextSessions(count=14,startOffset=1,maxDays=70){
   const ph=currentPhase(),pr=progOf(ph),order=phaseOrder(ph);
   const done=wLoad().filter(w=>w.date>=ph.start&&w.type!=='Other'&&(w.dayKey?order.includes(w.dayKey):order.some(k=>pr[k].type===w.type)));
   let idx=0;
@@ -813,11 +813,11 @@ function getNextSessions(count=14,startOffset=1){
     if(dph.id!==curPh.id){curPh=dph;idx=0;}
     if(!isOffDay(dateStr)){
       const cpr=progOf(curPh),co=phaseOrder(curPh),k=co[idx%co.length];
-      result.push({date:dateStr,type:cpr[k].type,key:k,label:dayLabel(cpr,k),isNext:result.length===0});
+      result.push({date:dateStr,type:cpr[k].type,key:k,label:dayLabel(cpr,k),phase:curPh.id,isNext:result.length===0});
       idx=(idx+1)%co.length;
     }
     off++;
-    if(off>70)break;
+    if(off>maxDays)break;
   }
   return result;
 }
@@ -3156,23 +3156,34 @@ function startLogForDate(date,type,key){
   showPg('log');
 }
 
+let calFullSched=false;
+function toggleFullSchedule(){calFullSched=!calFullSched;renderCalUpcoming();}
 function renderCalUpcoming(){
-  const next=getNextSessions(7);
+  const endAll=PHASES[PHASES.length-1].until;
+  const next=calFullSched?getNextSessions(400,1,330).filter(s=>s.date<endAll):getNextSessions(7);
   const el=document.getElementById('cal-upcoming');if(!el)return;
-  el.innerHTML=next.map(s=>{
+  let lastPh='';
+  const rows=next.map(s=>{
     const d=new Date(s.date+'T12:00:00');
-    const dayName=d.toLocaleDateString('en-GB',{weekday:'long'});
+    const dayName=d.toLocaleDateString('en-GB',{weekday:'short'});
+    const mon=d.toLocaleDateString('en-GB',{month:'short'});
     const dayNum=d.getDate();
-    const color=CAL_COLORS[s.type]||'var(--text2)';
-    return`<div class="cal-upcoming-row" onclick="startLogForDate('${s.date}','${s.type}','${s.key}')">
-      <div class="cal-upcoming-date" style="color:${s.isNext?'var(--y)':'var(--text2)'};">${dayNum}</div>
+    let head='';
+    if(calFullSched&&s.phase!==lastPh){
+      lastPh=s.phase;const ph=phaseById(s.phase);
+      head=`<div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:${phaseColor(ph.id)};padding:12px 0 4px;">${esc(ph.name)} · from ${fmtD(ph.start,true)} · ${ph.weeks} wk</div>`;
+    }
+    return head+`<div class="cal-upcoming-row" onclick="startLogForDate('${s.date}','${s.type}','${s.key}')">
+      <div class="cal-upcoming-date" style="color:${s.isNext?'var(--y)':'var(--text2)'};">${dayNum}<div style="font-size:9px;font-weight:700;text-transform:uppercase;">${mon}</div></div>
       <div class="cal-upcoming-info">
-        <div class="cal-upcoming-type">${s.isNext?'⬤ NEXT: ':''}<span class="badge ${s.type}">${s.type}</span></div>
+        <div class="cal-upcoming-type">${s.isNext?'⬤ NEXT: ':''}<span class="badge ${s.type}">${s.type}</span> ${esc(s.label)}</div>
         <div class="cal-upcoming-detail">${dayName}${s.isNext?' — tap to log':''}</div>
       </div>
       <div class="cal-edit-btn">›</div>
     </div>`;
   }).join('');
+  el.innerHTML=rows+`<button class="btn btn-ghost btn-full btn-sm" onclick="toggleFullSchedule()" style="margin-top:8px;">${calFullSched?'Show less ↑':'Show the full schedule ↓'}</button>`
+    +(calFullSched?'<div style="font-size:10px;color:var(--text3);margin-top:6px;line-height:1.4;">Stage dates are the earliest dates — each stage unlocks on test results (hold / advance on the Program page) and every later date moves with it.</div>':'');
 }
 
 function renderCalThisWeek(){
@@ -4873,7 +4884,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 if('serviceWorker' in navigator && location.hostname !== 'www.claudeusercontent.com'){
   window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js?v=11',{updateViaCache:'none'}).then(reg=>{
+    navigator.serviceWorker.register('./sw.js?v=12',{updateViaCache:'none'}).then(reg=>{
       reg.update();
       if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});}
       reg.addEventListener('updatefound',()=>{

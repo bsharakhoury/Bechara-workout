@@ -1,4 +1,4 @@
-const CACHE = 'bash-v11';
+const CACHE = 'bash-v12';
 const ASSETS = [
   './',
   './index.html',
