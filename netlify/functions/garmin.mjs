@@ -161,6 +161,7 @@ export function normActivity(a) {
     trainingLoad: round(sum.activityTrainingLoad != null ? sum.activityTrainingLoad : a.activityTrainingLoad),
     bodyBatteryDiff: num(sum.differenceBodyBattery != null ? sum.differenceBodyBattery : a.differenceBodyBattery),
     recoveryHr: num(sum.recoveryHeartRate),
+    distanceM: round(sum.distance, 0), elevGainM: round(sum.elevationGain, 0),
     totalSets: num(sum.totalSets != null ? sum.totalSets : a.totalSets),
     totalReps: num(sum.totalReps != null ? sum.totalReps : a.totalReps),
     sets,

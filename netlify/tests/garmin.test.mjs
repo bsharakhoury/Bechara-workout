@@ -103,6 +103,13 @@ test('activities: strength activity normalised, grams→kg, ms→s, zones kept',
   assert.deepEqual(a.sets, [{ category: 'SQUAT', subCategory: 'GOBLET_SQUAT', reps: 30, sets: 3, volumeKg: 480, maxWeightKg: 16, durationSec: 150 }]);
 });
 
+test('distance (metres) and elevation are carried for runs and rides', async () => {
+  mockFetch([tokenRoute, [/activities\/search\/activities/, () => ok([{ activityId: 77, activityType: { typeKey: 'running' }, startTimeLocal: '2026-11-30 06:10:00', duration: 1710.4, distance: 5203.7, elevationGain: 41.2, averageHR: 152 }])]]);
+  const r = await handler(req('resource=activities&from=2026-11-30&to=2026-11-30'));
+  const [a] = (await r.json()).data;
+  assert.equal(a.type, 'running'); assert.equal(a.distanceM, 5204); assert.equal(a.elevGainM, 41); assert.equal(a.durationSec, 1710);
+});
+
 test('activity detail (nested summaryDTO) normalises too', async () => {
   mockFetch(goodRoutes());
   const a = (await (await handler(req('resource=activity&id=5'))).json()).data;
