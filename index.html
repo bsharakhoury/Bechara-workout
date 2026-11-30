@@ -494,6 +494,28 @@ label {
 [data-dark] .Phase9 { color: #4DD680; }
 .Phase10 { background: rgba(255,45,45,.12); color: #CC0000; }
 [data-dark] .Phase10 { color: #FF6B6B; }
+.Cardio { background: rgba(229,51,79,.12); color: #C0203A; }
+[data-dark] .Cardio { color: #FF7088; }
+.dir-modal { display:flex; flex-direction:column; height:92vh; padding-bottom:12px; }
+.dir-chips { display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+.dir-chips::-webkit-scrollbar { display:none; }
+.dir-chip { flex:0 0 auto; border:1px solid var(--border2); background:var(--card2); color:var(--text); border-radius:16px; padding:5px 11px; font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:13px; cursor:pointer; white-space:nowrap; }
+.dir-chip.on { background:var(--y); border-color:var(--y); color:#000; }
+.dir-list { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+.dir-grp { border-bottom:1px solid var(--border); }
+.dir-grp summary { display:flex; align-items:center; justify-content:space-between; padding:12px 2px; cursor:pointer; font-family:'Barlow Condensed',sans-serif; font-weight:800; font-size:17px; list-style:none; }
+.dir-grp summary::-webkit-details-marker { display:none; }
+.dir-grp summary::after { content:'▾'; margin-left:8px; color:var(--text2); }
+.dir-grp[open] summary::after { content:'▴'; }
+.dir-grp summary .dir-n { margin-left:auto; font-size:12px; color:var(--text2); font-weight:700; }
+.dir-sub { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.6px; color:var(--text2); font-family:'Barlow Condensed',sans-serif; margin:8px 2px 2px; }
+.dir-row { display:flex; align-items:center; gap:8px; padding:9px 8px; border-radius:8px; cursor:pointer; }
+.dir-row:active, .dir-row:hover { background:var(--card2); }
+.dir-row.added { opacity:.6; }
+.dir-nm { font-size:14px; font-weight:600; }
+.dir-meta { font-size:11px; color:var(--text2); margin-top:1px; }
+.dir-plus { width:26px; height:26px; border-radius:50%; background:var(--y); color:#000; display:flex; align-items:center; justify-content:center; font-weight:900; flex-shrink:0; }
+.dir-row.added .dir-plus { background:var(--green); color:#fff; }
 .Rehab { background: rgba(0,184,184,.14); color: #007A7A; }
 [data-dark] .Rehab { color: #4DD6D6; }
 
@@ -666,8 +688,8 @@ const MUSCLE_GUESS=[[/calf|calves/i,'Calves'],[/abs|core|crunch|scissor|plank|de
 function guessMuscle(name){for(const[r,m]of MUSCLE_GUESS)if(r.test(name))return m;return'Other';}
 
 // ─── V12 ADDITIONS — plates, warm-up, 1RM, tonnage, readiness, cues, status ──
-const APP_VERSION='V16';
-const APP_BUILD='2026-11-30a';
+const APP_VERSION='V17';
+const APP_BUILD='2026-11-30b';
 const DEFAULT_PLATES=[25,20,15,10,5,2.5,1.25]; // kg per side, standard Olympic set
 const DEFAULT_BAR=20;
 const UNI_RX=/single-leg|single-arm|bulgarian|unilateral|per leg|per arm|each side|split squat/i;
@@ -1995,6 +2017,325 @@ function exPickerOptions(){
 }
 function setMuscleSel(el,m){if(el&&[...el.options].some(o=>o.value===m||o.text===m))el.value=m;}
 
+// ═══ V17: EXERCISE DIRECTORY (body part × function, with search) · CARDIO · PASTE A PREVIOUS LOG ON EVERY EXERCISE (SUPERSETS INCLUDED) ═══
+// ── cardio ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+// A cardio exercise has muscle 'Cardio'. Its sets carry km / min / hr (average heart rate) on top of the usual fields, so every
+// existing store, backup and export keeps working: strength code only ever reads r / kg, which are empty here.
+const CARDIO_SET=()=>({...BLANK_SET(),km:'',min:'',hr:''});
+const isCardioEx=ex=>!!ex&&ex.muscle==='Cardio';
+function parseMin(v){ // "28" · "28.5" · "28:30" → minutes
+  if(v==null||v==='')return 0;const s=String(v).trim();
+  if(s.includes(':')){const[a,b]=s.split(':');return(parseFloat(a)||0)+(parseFloat(b)||0)/60;}
+  const n=parseFloat(s.replace(',','.'));return isNaN(n)?0:n;
+}
+const fmtPace=m=>{const t=Math.round(m*60);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');};
+function cardioPace(s,name){ // pace per km for foot activities, speed otherwise; '' until both numbers exist
+  const km=parseFloat(String(s&&s.km||'').replace(',','.')),mn=parseMin(s&&s.min);
+  if(!(km>0)||!(mn>0))return'';
+  return/run|walk|hik|treadmill|sprint|jog/i.test(name||'')?fmtPace(mn/km)+' /km':(Math.round(km/(mn/60)*10)/10)+' km/h';
+}
+function cardioTxt(s,name){
+  const p=[];
+  if(s.km)p.push(s.km+' km');
+  if(s.min)p.push(String(s.min).includes(':')?s.min+' min':s.min+' min');
+  const pc=cardioPace(s,name);if(pc)p.push(pc);
+  if(s.hr)p.push('♥ '+s.hr);
+  return p.join(' · ');
+}
+const cardioShort=s=>[s.km?s.km+'km':'',s.min?s.min+'min':''].filter(Boolean).join(' ');
+const setTxt=(s,name)=>(s.km||s.min)?cardioTxt(s,name):`${s.r||'—'}${s.kg?'@'+s.kg+'kg':''}`;
+function cardioSetsHTML(ex,i){
+  const hd='<div class="set-header"><span>#</span><span>km</span><span>min</span><span>avg HR</span><span>Note</span><span>⧉</span><span>−</span></div>';
+  return hd+ex.sets.map((s,si)=>`<div class="set-row">
+        <div class="set-num">${si+1}</div>
+        <input type="number" step="0.01" inputmode="decimal" value="${esc(s.km==null?'':s.km)}" placeholder="km" onchange="eSet(${i},${si},'km',this.value);cardioRefresh(${i},${si})">
+        <input type="text" inputmode="decimal" value="${esc(s.min==null?'':s.min)}" placeholder="min" onchange="eSet(${i},${si},'min',this.value);cardioRefresh(${i},${si})">
+        <input type="number" inputmode="numeric" value="${esc(s.hr==null?'':s.hr)}" placeholder="bpm" onchange="eSet(${i},${si},'hr',this.value)">
+        <input type="text" value="${esc(s.n||'')}" placeholder="note" onchange="eSet(${i},${si},'n',this.value)">
+        <button class="set-btn" onclick="dupSet(${i},${si})">⧉</button>
+        <button class="set-btn" onclick="rmSet(${i},${si})">−</button>
+      </div>
+      <div class="set-extra">
+        <label>RPE</label><input type="number" min="1" max="10" step="0.5" value="${esc(s.rpe||'')}" placeholder="–" onchange="eSet(${i},${si},'rpe',this.value)">
+        <span id="cp-${i}-${si}" style="font-weight:700;color:var(--blue);font-size:12px;">${esc(cardioPace(s,ex.name))}</span>
+        <span style="font-size:10px;">time as 28 or 28:30</span>
+      </div>`).join('');
+}
+function cardioRefresh(i,si){const el=document.getElementById('cp-'+i+'-'+si);if(el)el.textContent=cardioPace(currentExercises[i].sets[si],currentExercises[i].name);}
+function renderProgCardio(){
+  const el=document.getElementById('progCardio');if(!el)return;
+  const rows=[];
+  wLoad().forEach(w=>(w.exercises||[]).forEach(e=>{if(e.muscle!=='Cardio')return;e.sets.forEach(s=>{const km=parseFloat(String(s.km||'').replace(',','.'))||0,mn=parseMin(s.min);if(km||mn)rows.push({date:w.date,name:e.name,km,mn});});}));
+  if(!rows.length){el.innerHTML='';return;}
+  const wk0=weekKey(todayStr());const weeks=[];for(let k=7;k>=0;k--)weeks.push(addDays(wk0,-7*k));
+  const agg=weeks.map(wk=>{const r=rows.filter(x=>weekKey(x.date)===wk);return{wk,km:r.reduce((a,x)=>a+x.km,0),mn:r.reduce((a,x)=>a+x.mn,0),n:new Set(r.map(x=>x.date)).size};});
+  const maxMn=Math.max(1,...agg.map(a=>a.mn));
+  const foot=rows.filter(x=>/run|walk|hik|treadmill|sprint|jog/i.test(x.name)&&x.km>=1&&x.mn>0);
+  const fastest=foot.length?foot.reduce((b,x)=>(x.mn/x.km<b.mn/b.km?x:b)):null;
+  const longest=rows.reduce((b,x)=>x.km>(b?b.km:0)?x:b,null);
+  el.innerHTML=`<div class="card"><div class="section-title" style="margin-top:0;">🏃 Cardio — last 8 weeks</div>
+    ${agg.map(a=>`<div class="muscle-bar-row"><div class="muscle-bar-label" style="min-width:52px;font-size:11px;color:var(--text2);">${fmtD(a.wk,true)}</div>
+      <div class="muscle-bar-bg"><div class="muscle-bar-fill" style="width:${Math.round(a.mn/maxMn*100)}%;background:#E5334F;"></div></div>
+      <div style="font-size:11px;min-width:112px;text-align:right;">${a.mn?(Math.round(a.km*10)/10)+' km · '+Math.round(a.mn)+' min':'—'}</div></div>`).join('')}
+    <div style="font-size:11px;color:var(--text2);margin-top:8px;">${longest&&longest.km?'Longest: <b>'+longest.km+' km</b> ('+esc(longest.name)+', '+fmtD(longest.date,true)+')':''}${fastest?' · Fastest pace over 1 km+: <b>'+fmtPace(fastest.mn/fastest.km)+' /km</b> ('+fmtD(fastest.date,true)+')':''}</div></div>`;
+}
+
+// ── the directory ───────────────────────────────────────────────────────────────────────────────────────────────────
+// Body part → function. Every exercise you have logged, every exercise in any phase's program, your templates, the rehab and band
+// libraries and the built-in catalog below land in the same tree. Names you already use always win over the catalog's spelling.
+const DIR_PARTS=['Chest','Back','Shoulders','Biceps','Triceps','Legs','Hamstrings','Glutes','Calves','Core','Full body','Cardio','Mobility','Rehab','Other'];
+const DIR_FNS=['Press','Fly','Vertical pull','Row','Back extension','Raise','Shrug','Curl','Extension','Squat','Lunge','Hinge','Leg isolation','Calf','Core stability','Core flexion','Rotation','Carry','Power','Steady cardio','Intervals','Isometric hold','Mobility','Rehab','Other'];
+const DIR_CATALOG=`Chest|Press|Machine Chest Press;Incline Barbell Press;Dumbbell Bench Press;Decline DB Press;Smith Machine Bench Press;Push-Ups;Chest Dips
+Chest|Fly|Pec Deck Fly;Cable Crossover;Dumbbell Fly;Incline Dumbbell Fly
+Back|Vertical pull|Chin-Ups;Assisted Pull-Ups;Straight-Arm Pulldown;Single-Arm Lat Pulldown
+Back|Row|Barbell Bent-Over Row;One-Arm Dumbbell Row;Machine Row;Inverted Row;Seal Row
+Back|Back extension|Back Extension (45°);Reverse Hyperextension
+Shoulders|Press|Seated DB Shoulder Press;Barbell Overhead Press;Machine Shoulder Press;Arnold Press;Landmine Press
+Shoulders|Raise|Cable Lateral Raise;Front Raise;Reverse Pec Deck;Rear Delt Cable Fly
+Shoulders|Shrug|Dumbbell Shrug;Barbell Shrug
+Biceps|Curl|Barbell Curl;EZ Bar Curl;Hammer Curl;Incline DB Curl;Cable Curl;Concentration Curl;Preacher Curl
+Triceps|Extension|Triceps Rope Pushdown;Overhead Triceps Extension (cable);Cable Triceps Kickback;DB Skull Crusher;EZ Bar Skull Crusher;Close-Grip Barbell Press;Bodyweight Dips (bench);Diamond Push-Ups
+Legs|Squat|Barbell Back Squat;Front Squat;Smith Machine Front Squat;Hack Squat;Leg Press (two legs);Goblet Squat;Bodyweight Squat;Box Squat
+Legs|Lunge|Walking Lunges;Reverse Lunge;Bulgarian Split Squat;Step-Ups;Single-Leg Leg Press;Bodyweight Lunges
+Legs|Leg isolation|Leg Extension;Sissy Squat
+Hamstrings|Hinge|Barbell Deadlift;Romanian Deadlift (RDL);Single-Leg Romanian Deadlift;Stiff-Leg Deadlift;Good Morning;Trap-Bar Deadlift
+Hamstrings|Leg isolation|Leg Curl;Seated Leg Curl;Nordic Hamstring Curl;Stability-Ball Leg Curl
+Glutes|Hinge|Barbell Hip Thrust;Glute Bridge;Cable Pull-Through;Single-Leg Hip Thrust
+Glutes|Leg isolation|Cable Glute Kickback;Hip Abduction Machine;Band Lateral Walk;Band Glute Kickback
+Calves|Calf|Standing Calf Raise;Seated Calf Raise;Leg Press Calf Raises;Single-Leg Calf Raise
+Core|Core stability|Plank;Side Plank;Dead Bug;Bird Dog;Pallof Press;Hollow Hold;Superman Hold
+Core|Core flexion|Cable Crunch;Hanging Knee Raise;Hanging Leg Raise;Ab Wheel Rollout;Decline Sit-Up;Reverse Crunch
+Core|Rotation|Cable Woodchop;Russian Twist;Landmine Rotation
+Core|Carry|Suitcase Carry;Farmer's Carry;Overhead Carry
+Full body|Power|Kettlebell Swing;Sled Push;Sled Pull;Burpees;Turkish Get-Up;Battle Ropes;Medicine-Ball Slam
+Mobility|Mobility|World's Greatest Stretch;Cat-Cow;90/90 Hip Switch;Couch Stretch;Thread the Needle;Hamstring Stretch;Child's Pose;Hip Flexor Stretch
+Cardio|Steady cardio|Running (outdoor);Treadmill Run;Incline Walk (treadmill);Walking;Hiking;Cycling (outdoor);Stationary Bike;Rowing Machine;Elliptical;Stair Climber;Swimming
+Cardio|Intervals|Running Intervals;Sprint Intervals;Assault Bike Intervals;Rowing Intervals;Ski Erg;Jump Rope;HIIT Circuit`;
+const _dirCat=(()=>{const m=new Map();DIR_CATALOG.split('\n').forEach(l=>{const[p,f,names]=l.split('|');names.split(';').forEach(n=>m.set(n.trim(),{part:p,fn:f}));});return m;})();
+const dirPart=m=>{m=String(m||'').trim();if(/^abs?$/i.test(m)||/^core$/i.test(m))return'Core';if(/^(quads?|legs?)$/i.test(m))return'Legs';const hit=DIR_PARTS.find(p=>p.toLowerCase()===m.toLowerCase());return hit||'Other';};
+function dirFnOf(name,part){
+  const c=_dirCat.get(name);if(c&&c.fn)return c.fn;
+  const n=String(name).toLowerCase();
+  if(part==='Cardio')return/interval|sprint|hiit|jump rope|ski/.test(n)?'Intervals':'Steady cardio';
+  if(part==='Mobility')return'Mobility';
+  if(part==='Rehab')return/isometric|hold/.test(n)?'Isometric hold':'Rehab';
+  if(part==='Core'||/\babs\b/.test(n)){
+    if(/carry/.test(n))return'Carry';
+    if(/crunch|sit-up|leg raise|knee raise|rollout|\babs\b/.test(n))return'Core flexion';
+    if(/rotation|woodchop|twist/.test(n))return'Rotation';
+    return/hold|plank|dead bug|bird dog|pallof/.test(n)?'Core stability':'Core stability';
+  }
+  if(/calf/.test(n))return'Calf';
+  if(/leg curl|leg extension|nordic|abduction|kickback/.test(n)&&part!=='Triceps')return'Leg isolation';
+  if(/back extension|hyperextension/.test(n))return'Back extension';
+  if(/deadlift|rdl|good morning|hip thrust|bridge|pull-through/.test(n))return'Hinge';
+  if(/lunge|split squat|step-up|step up/.test(n))return'Lunge';
+  if(/squat|leg press/.test(n))return'Squat';
+  if(/pulldown|pull-up|pullup|chin-up|chin up|pullover/.test(n))return'Vertical pull';
+  if(/face pull|\brow\b/.test(n))return'Row';
+  if(/shrug/.test(n))return'Shrug';
+  if(/raise|lateral|rear delt/.test(n))return'Raise';
+  if(/curl/.test(n))return'Curl';
+  if(/pushdown|extension|skull|kickback|dip|close-grip/.test(n))return'Extension';
+  if(/fly|flye|crossover|pec deck/.test(n))return'Fly';
+  if(/press|push-up|push up/.test(n))return'Press';
+  if(/carry/.test(n))return'Carry';
+  if(/rotation/.test(n))return'Rehab';
+  return'Other';
+}
+function dirItems(){
+  const map=new Map();
+  const put=(name,part,src,extra)=>{
+    let it=map.get(name);
+    if(!it){it={name,part:dirPart(part),srcs:new Set(),last:null,count:0};it.fn=dirFnOf(name,it.part);map.set(name,it);}
+    it.srcs.add(src);if(extra)Object.assign(it,extra);
+  };
+  // 1. what you have logged (newest wins for the part and the "last" line)
+  wLoad().slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).forEach(w=>(w.exercises||[]).forEach(e=>{
+    const top=Math.max(0,...(e.sets||[]).map(s=>+s.kg||0));
+    const prev=map.get(e.name);
+    put(e.name,e.muscle,'hist',{last:{date:w.date,kg:top,cardio:(e.sets||[]).some(s=>s.km||s.min)?(e.sets||[]).map(cardioShort).filter(Boolean).join(' / '):''},count:(prev?prev.count:0)+1});
+    if(prev&&e.muscle)prev.part=dirPart(e.muscle);
+  }));
+  // 2. templates · 3. programs · 4. rehab + bands · 5. built-in catalog
+  getExTemplates().forEach(t=>put(t.name,t.muscle,'tpl'));
+  progExerciseNames().forEach((e,n)=>put(n,e.muscle,'prog'));
+  REHAB_LIB.concat(BAND_BW_LIBRARY).forEach(b=>put(b.name,b.muscle,'lib'));
+  _dirCat.forEach((v,n)=>put(n,v.part,'cat'));
+  map.forEach(it=>{it.used=it.srcs.has('hist')||it.srcs.has('tpl');if(it.fn==='Other'&&_dirCat.has(it.name))it.fn=_dirCat.get(it.name).fn;});
+  return[...map.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
+// every search word must START a word in the name / body part / function (so "run" finds Running, not Crunch)
+function dirMatch(it,toks){const words=(it.name+' '+it.part+' '+it.fn).toLowerCase().split(/[^a-z0-9°]+/).filter(Boolean);return toks.every(t=>words.some(w=>w.startsWith(t)));}
+let _dir={q:'',group:'part',part:'',items:[],added:new Set(),open:new Set()};
+function openExDir(){
+  _dir={q:'',group:_dir.group||'part',part:'',items:dirItems(),added:new Set(currentExercises.map(e=>e.name)),open:new Set()};
+  const ov=document.createElement('div');ov.className='overlay';ov.id='dir-ov';
+  ov.innerHTML=`<div class="modal dir-modal"><div class="modal-handle" style="margin-bottom:10px;"></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><div class="modal-title" style="margin:0;flex:1;">📚 Exercise directory</div><button class="btn btn-y btn-sm" id="dir-done" onclick="closeExDir()">Done</button></div>
+    <input type="search" id="dir-q" placeholder="Search by name, body part or movement…" oninput="dirSearch(this.value)" autocomplete="off" style="width:100%;margin-bottom:8px;">
+    <div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;"><span style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text2);font-family:'Barlow Condensed',sans-serif;">Group by</span>
+      <button class="dir-chip" id="dir-g-part" onclick="dirGroup('part')">Body part</button><button class="dir-chip" id="dir-g-fn" onclick="dirGroup('fn')">Function</button></div>
+    <div id="dir-chips" class="dir-chips"></div>
+    <div id="dir-count" style="font-size:11px;color:var(--text2);margin:6px 0;"></div>
+    <div id="dir-list" class="dir-list"></div></div>`;
+  ov.addEventListener('click',e=>{if(e.target===ov)closeExDir();});
+  document.body.appendChild(ov);renderExDir();
+}
+function closeExDir(){const ov=document.getElementById('dir-ov');if(ov)ov.remove();}
+function dirSearch(v){_dir.q=v;renderExDir();}
+function dirGroup(g){_dir.group=g;_dir.open=new Set();renderExDir();}
+function dirChip(p){_dir.part=_dir.part===p?'':p;_dir.open=new Set();renderExDir();}
+function dirToggle(k,el){if(el.open)_dir.open.add(k);else _dir.open.delete(k);}
+function renderExDir(){
+  const list=document.getElementById('dir-list');if(!list)return;
+  const q=_dir.q.trim().toLowerCase(),toks=q.split(/\s+/).filter(Boolean);
+  let items=_dir.items;
+  if(_dir.part==='__used')items=items.filter(i=>i.used);else if(_dir.part)items=items.filter(i=>i.part===_dir.part);
+  if(toks.length)items=items.filter(i=>dirMatch(i,toks));
+  // chips: only parts that exist (counts follow the search, not the chip)
+  const base=toks.length?_dir.items.filter(i=>dirMatch(i,toks)):_dir.items;
+  const cnt={};base.forEach(i=>{cnt[i.part]=(cnt[i.part]||0)+1;});
+  const usedN=base.filter(i=>i.used).length;
+  document.getElementById('dir-chips').innerHTML=
+    `<button class="dir-chip${!_dir.part?' on':''}" onclick="dirChip('')">All ${base.length}</button>`
+    +(usedN?`<button class="dir-chip${_dir.part==='__used'?' on':''}" onclick="dirChip('__used')">★ Yours ${usedN}</button>`:'')
+    +DIR_PARTS.filter(p=>cnt[p]).map(p=>`<button class="dir-chip${_dir.part===p?' on':''}" onclick="dirChip('${p}')">${p} ${cnt[p]}</button>`).join('');
+  document.getElementById('dir-g-part').classList.toggle('on',_dir.group==='part');
+  document.getElementById('dir-g-fn').classList.toggle('on',_dir.group==='fn');
+  document.getElementById('dir-count').textContent=items.length+' exercise'+(items.length===1?'':'s')+(_dir.added.size?' · '+_dir.added.size+' in this session':'');
+  if(!items.length){
+    const raw=_dir.q.trim();
+    list.innerHTML=`<div style="padding:18px 4px;text-align:center;color:var(--text2);font-size:13px;">No match.${raw?`<div style="margin-top:10px;"><button class="btn btn-amber btn-sm" onclick="dirCustom()">+ Add “${esc(raw)}” as a custom exercise</button></div>`:''}</div>`;
+    return;
+  }
+  const A=_dir.group==='part'?'part':'fn',B=_dir.group==='part'?'fn':'part';
+  const orderA=A==='part'?DIR_PARTS:DIR_FNS,orderB=B==='part'?DIR_PARTS:DIR_FNS;
+  const force=!!toks.length||!!_dir.part;
+  const idx=it=>_dir.items.indexOf(it);
+  list.innerHTML=orderA.filter(a=>items.some(i=>i[A]===a)).map(a=>{
+    const inA=items.filter(i=>i[A]===a);
+    const subs=orderB.filter(b=>inA.some(i=>i[B]===b));
+    const open=force||_dir.open.has(a);
+    return`<details class="dir-grp"${open?' open':''} ontoggle="dirToggle('${esc(a)}',this)"><summary><span>${esc(a)}</span><span class="dir-n">${inA.length}</span></summary>
+      ${subs.map(b=>`<div class="dir-sub">${esc(b)}</div>`+inA.filter(i=>i[B]===b).map(it=>dirRowHTML(it,idx(it))).join('')).join('')}
+    </details>`;
+  }).join('');
+}
+function dirRowHTML(it,i){
+  const added=_dir.added.has(it.name);
+  const meta=it.last?(it.last.cardio?'last '+fmtD(it.last.date,true)+' · '+it.last.cardio.split(' / ').slice(-1)[0]:'last '+fmtD(it.last.date,true)+(it.last.kg?' · '+it.last.kg+'kg':'')):it.srcs.has('prog')?'in your program':it.srcs.has('tpl')?'template':'';
+  return`<div class="dir-row${added?' added':''}" id="dr-${i}" onclick="dirAdd(${i})"><div style="flex:1;min-width:0;"><div class="dir-nm">${it.used?'<span style="color:var(--y2);">★</span> ':''}${esc(it.name)}</div>${meta?`<div class="dir-meta">${esc(meta)}</div>`:''}</div><span class="dir-plus">${added?'✓':'+'}</span></div>`;
+}
+function dirSetsFor(it){
+  const n=it.name;
+  if(it.part==='Cardio')return[CARDIO_SET()];   // a fresh run is a fresh run: blank to fill in (the 'Paste a previous log' control is right under it)
+  const tpl=getExTemplates().find(t=>t.name===n);
+  if(tpl)return tpl.sets.map(s=>({...BLANK_SET(),...s}));
+  if(it.srcs.has('hist')){
+    const last=wLoad().slice().reverse().find(w=>(w.exercises||[]).some(e=>e.name===n));
+    const ex=last&&last.exercises.find(e=>e.name===n);
+    if(ex&&ex.sets&&ex.sets.length)return ex.sets.map(s=>({...BLANK_SET(),r:s.r||'',kg:s.kg===''||s.kg==null?'':s.kg,t:s.t||'',d:s.d||'',...(s.km||s.min||s.hr?{km:s.km||'',min:s.min||'',hr:s.hr||''}:{})}));
+  }
+  const pe=progExerciseNames().get(n);if(pe)return setsFromPlan(pe);
+  const lib=REHAB_LIB.concat(BAND_BW_LIBRARY).find(b=>b.name===n);if(lib)return lib.sets.map(s=>({...BLANK_SET(),...s}));
+  return it.part==='Cardio'?[CARDIO_SET()]:[BLANK_SET(),BLANK_SET(),BLANK_SET()];
+}
+function dirAdd(i){
+  const it=_dir.items[i];if(!it)return;
+  if(currentExercises.some(e=>e.name===it.name)){toast('Already in this session');return;}
+  const sets=dirSetsFor(it);
+  if(it.part==='Cardio')sets.forEach(s=>{if(s.km===undefined)s.km='';if(s.min===undefined)s.min='';if(s.hr===undefined)s.hr='';});
+  currentExercises.push({name:it.name,muscle:it.part==='Other'?'Core':it.part,ssLabel:null,planned:null,sets,saved:false,alts:ALT_MAP[it.name]||[]});
+  _dir.added.add(it.name);renderLogExercises();saveDraft();
+  const row=document.getElementById('dr-'+i);if(row){row.classList.add('added');const p=row.querySelector('.dir-plus');if(p)p.textContent='✓';}
+  const c=document.getElementById('dir-count');if(c)c.textContent=c.textContent.replace(/ · \d+ in this session/,'')+' · '+_dir.added.size+' in this session';
+  toast('＋ '+it.name);
+}
+function dirCustom(){
+  const n=_dir.q.trim();closeExDir();
+  const el=document.getElementById('new-ex-name');if(el){el.value=n;el.focus();}
+}
+
+// ── paste a previous log — on EVERY exercise, supersets included ───────────────────────────────────────────────────
+// The control is always visible: with exact history, with only similar exercises in history, or (stated plainly) with none yet.
+function cleanPasteSets(sets){return sets.map(s=>{const o={...BLANK_SET(),...s};if(/^rest \d+s$/i.test(String(o.n||'')))o.n='';return o;});}
+function applyPaste(i,sets,label,force){
+  const ex=currentExercises[i];if(!ex||!sets||!sets.length)return false;
+  const has=ex.sets.some(s=>s.r||s.kg||s.km||s.min);
+  if(has&&!force&&!confirm('Replace the sets you already entered for '+ex.name+'?'))return false;
+  ex.sets=cleanPasteSets(sets);ex.saved=false;renderLogExercises();saveDraft();
+  setTimeout(()=>{const el=document.getElementById('sv-'+i);if(el){el.textContent='⚡ Pasted from '+label;el.style.color='var(--amber)';}},80);
+  return true;
+}
+function pasteHistorySession(idx,histIdx){
+  const ex=currentExercises[idx];if(!ex)return;
+  const hist=getPrevHistory(ex.name);if(!hist.length||histIdx>=hist.length)return;
+  const c=hist[histIdx];applyPaste(idx,c.allSets,fmtD(c.date,true)+(c.topKg?' ('+c.topKg+'kg)':''));
+}
+function pasteLatest(idx){
+  const ex=currentExercises[idx];if(!ex)return;
+  const hist=getPrevHistory(ex.name).slice().sort((a,b)=>b.date.localeCompare(a.date));if(!hist.length)return;
+  const c=hist[0];applyPaste(idx,c.allSets,fmtD(c.date,true)+' (latest)');
+}
+function similarLogs(ex){ // other exercises you have logged that look like this one: same muscle or a shared word
+  const words=String(ex.name).toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!/^(with|each|bench|cable|press)$/.test(w));
+  const seen=new Map();
+  wLoad().slice().sort((a,b)=>b.date.localeCompare(a.date)).forEach(w=>(w.exercises||[]).forEach(e=>{
+    if(e.name===ex.name||seen.has(e.name))return;
+    if(!(e.sets||[]).some(s=>s.r||s.kg||s.km||s.min))return;
+    const lw=e.name.toLowerCase();const shared=words.some(x=>lw.includes(x));
+    if(!shared&&e.muscle!==ex.muscle)return;
+    seen.set(e.name,{wk:w.id,name:e.name,date:w.date,shared,sets:e.sets.filter(s=>s.r||s.kg||s.km||s.min)});
+  }));
+  return[...seen.values()].sort((a,b)=>(b.shared-a.shared)||b.date.localeCompare(a.date)).slice(0,12);
+}
+function pasteLogSel(i,sel){
+  const v=sel.value;if(!v)return;
+  const ex=currentExercises[i];
+  if(v[0]==='h'){pasteHistorySession(i,+v.slice(2));}
+  else if(v[0]==='s'){
+    const sim=similarLogs(ex)[+v.slice(2)];if(!sim){sel.value='';return;}
+    applyPaste(i,sim.sets,sim.name+' · '+fmtD(sim.date,true));
+  }
+  sel.value='';
+}
+function ssPasteBtn(ex,i){
+  const j=currentExercises.findIndex(e=>e.name===ex.ssLabel);if(j<0)return'';
+  if(!getPrevHistory(ex.name).length&&!getPrevHistory(ex.ssLabel).length)return'';
+  return`<button class="btn btn-amber btn-xs" onclick="pasteBoth(${i})" title="Paste the best earlier log into both exercises of this superset">⚡ Paste both</button>`;
+}
+function pasteBoth(i){
+  const a=currentExercises[i];if(!a)return;
+  const j=currentExercises.findIndex(e=>e.name===a.ssLabel);if(j<0)return;
+  const pair=[i,j].map(k=>({k,h:getPrevHistory(currentExercises[k].name)[0]})).filter(x=>x.h);
+  if(!pair.length){toast('No earlier log for either exercise');return;}
+  if(pair.some(x=>currentExercises[x.k].sets.some(s=>s.r||s.kg||s.km||s.min))&&!confirm('Replace the sets already entered in this superset?'))return;
+  pair.forEach(x=>applyPaste(x.k,x.h.allSets,fmtD(x.h.date,true)+(x.h.topKg?' ('+x.h.topKg+'kg)':''),true));
+  toast('⚡ Pasted into '+pair.length+' exercise'+(pair.length>1?'s':''));
+}
+function prevLogHTML(ex,i){
+  const lbl=`<div style="font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;flex:1;">Paste a previous log</div>`;
+  const hist=getPrevHistory(ex.name);
+  if(hist.length){
+    return`<div style="margin-bottom:8px;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">${lbl}
+        <button class="btn btn-amber btn-xs" onclick="pasteHistorySession(${i},0)">⚡ Best</button><button class="btn btn-ghost btn-xs" onclick="pasteLatest(${i})">🕘 Latest</button></div>
+      <select style="font-size:12px;padding:6px 8px;width:100%;" onchange="pasteLogSel(${i},this)"><option value="">Choose an earlier session…</option>
+        ${hist.map((h,hi)=>`<option value="h:${hi}">${fmtD(h.date,true)} · ${(h.allSets[0]&&(h.allSets[0].km||h.allSets[0].min))?h.repsStr:(h.topKg?h.topKg+'kg':'BW')+' · '+h.repsStr+' ('+h.sets+' sets)'}</option>`).join('')}
+      </select></div>`;
+  }
+  const sim=similarLogs(ex);
+  if(sim.length){
+    return`<div style="margin-bottom:8px;"><div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">${lbl}</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">No earlier log under this exact name — paste from a similar exercise:</div>
+      <select style="font-size:12px;padding:6px 8px;width:100%;" onchange="pasteLogSel(${i},this)"><option value="">Choose a similar exercise…</option>
+        ${sim.map((s,si)=>`<option value="s:${si}">${esc(s.name)} · ${fmtD(s.date,true)} · ${s.sets.map(x=>(x.km||x.min)?cardioShort(x):(x.r||'?')+(x.kg?'@'+x.kg:'')).join(' / ')}</option>`).join('')}
+      </select></div>`;
+  }
+  return`<div style="margin-bottom:8px;"><div style="display:flex;align-items:center;gap:6px;">${lbl}</div><div style="font-size:11px;color:var(--text2);">Nothing logged yet for this exercise — save it once and its log will be here next time.</div></div>`;
+}
+
+
 // ─── STATE ────────────────────────────────────────────────────────────────────
 let editingId=null,currentExercises=[],currentDayKey='A',progDayAuto=false;
 let currentPain={joint:'',severity:0,note:''},currentVoiceNote='',currentLogDayKey=null;
@@ -2254,6 +2595,7 @@ function renderLogPage(defaultType){
             <option value="Legs"${defaultType==='Legs'?' selected':''}>Legs — Day C</option>
             <option value="UpperB"${defaultType==='UpperB'?' selected':''}>Upper B — Day D</option>
             <option value="Mobility"${defaultType==='Mobility'?' selected':''}>Mobility — Day E</option>
+            <option value="Cardio"${defaultType==='Cardio'?' selected':''}>Cardio</option>
             <option value="Rehab"${defaultType==='Rehab'?' selected':''}>Rehab / shoulder</option>
             <option value="Other"${defaultType==='Other'?' selected':''}>Other</option>
           </select>
@@ -2261,16 +2603,15 @@ function renderLogPage(defaultType){
       </div>
       <div id="log-exercises"></div>
       <div class="card">
-        <div class="field"><label>Pick from history, saved templates, or bands/bodyweight</label>
-          <select id="new-ex-pick" onchange="pickExercise(this.value)">${exPickerOptions()}</select>
-        </div>
+        <button class="btn btn-y btn-full" style="margin-bottom:6px;" onclick="openExDir()">📚 Exercise directory — browse by body part &amp; function, or search</button>
+        <div style="font-size:11px;color:var(--text2);margin-bottom:10px;text-align:center;">Your history, programs, templates, rehab, bands and cardio — or type a custom one below</div>
         <div class="g2" style="margin-bottom:8px;">
           <input type="text" id="new-ex-name" placeholder="Exercise name">
           <select id="new-ex-muscle">
             <option>Chest</option><option>Shoulders</option><option>Triceps</option>
             <option>Back</option><option>Biceps</option><option>Legs</option>
             <option>Glutes</option><option>Hamstrings</option><option>Calves</option>
-            <option>Abs</option><option>Core</option><option>Mobility</option><option>Rehab</option>
+            <option>Abs</option><option>Core</option><option>Mobility</option><option>Rehab</option><option>Cardio</option>
           </select>
         </div>
         <button class="btn btn-ghost btn-full btn-sm" onclick="addEx()">+ Add exercise</button>
@@ -2389,7 +2730,7 @@ function addEx(){
   const n=document.getElementById('new-ex-name')?.value.trim();
   const m=document.getElementById('new-ex-muscle')?.value;
   if(!n){alert('Enter name');return;}
-  const sets=_pendingAddSets&&_pendingAddSets.length?_pendingAddSets.map(s=>({...s})):[{r:'',kg:'',t:'',n:'',rpe:'',kg2:'',d:''}];
+  const sets=_pendingAddSets&&_pendingAddSets.length?_pendingAddSets.map(s=>({...s})):[m==='Cardio'?CARDIO_SET():{r:'',kg:'',t:'',n:'',rpe:'',kg2:'',d:''}];
   currentExercises.push({name:n,muscle:m,ssLabel:null,planned:null,sets,saved:false,alts:ALT_MAP[n]||[]});
   document.getElementById('new-ex-name').value='';
   const pickEl=document.getElementById('new-ex-pick');if(pickEl)pickEl.value='';
@@ -2453,10 +2794,10 @@ function getPrevHistory(exName){
   for(const w of data){
     const ex=w.exercises.find(e=>e.name===exName);
     if(ex&&ex.sets&&ex.sets.length){
-      const validSets=ex.sets.filter(s=>s.r||s.kg);
+      const validSets=ex.sets.filter(s=>s.r||s.kg||s.km||s.min);
       if(!validSets.length)continue;
       const topKg=Math.max(...validSets.map(s=>+s.kg||0));
-      const repsStr=validSets.map(s=>s.r||'?').join('/');
+      const repsStr=validSets.map(s=>(s.km||s.min)?cardioShort(s):(s.r||'?')).join('/');
       results.push({date:w.date,topKg:topKg||0,repsStr,sets:validSets.length,allSets:validSets,wkId:w.id});
     }
     if(results.length>=5)break;
@@ -2465,7 +2806,7 @@ function getPrevHistory(exName){
   return results.sort((a,b)=>b.topKg-a.topKg||b.date.localeCompare(a.date));
 }
 
-function pasteHistorySession(idx,histIdx){
+function _pasteHistorySession_v16(idx,histIdx){
   const ex=currentExercises[idx];
   const hist=getPrevHistory(ex.name);
   if(!hist.length||histIdx>=hist.length)return;
@@ -2512,7 +2853,7 @@ function renderLogExercises(){
     return`<div class="log-ex${isSS?' ss-hi':''}${ex.saved?' saved':''}" id="lex-${i}"
       draggable="true" ondragstart="dragStart(event,${i},'log')" ondragover="dragOver(event,${i},'log')"
       ondrop="dragDrop(event,${i},'log')" ondragend="dragEnd(event)">
-      ${ex.ssLabel?`<div class="ss-badge" style="margin-bottom:8px;">⟳ SS with: ${ex.ssLabel}</div>`:''}
+      ${ex.ssLabel?`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><div class="ss-badge" style="margin-bottom:0;">⟳ SS with: ${ex.ssLabel}</div>${ssPasteBtn(ex,i)}</div>`:''}
       <div class="log-ex-name-row">
         <span style="font-size:18px;color:var(--text3);cursor:grab;padding-right:8px;">⠿</span>
         <div style="flex:1;">
@@ -2535,20 +2876,11 @@ function renderLogExercises(){
           ${currentExercises.map((e2,i2)=>i2!==i?`<option value="${esc(e2.name)}"${ex.ssLabel===e2.name?' selected':''}>${esc(e2.name)}</option>`:'').join('')}
         </select>
       </div>`:''}
-      ${(()=>{const hist=getPrevHistory(ex.name);return hist.length?`
-      <div style="margin-bottom:8px;">
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-          <div style="font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;flex:1;">Previous sessions</div>
-          <button class="btn btn-amber btn-xs" onclick="pasteHistorySession(${i},0)">⚡ Paste best</button>
-        </div>
-        <select id="hist-sel-${i}" style="font-size:12px;padding:6px 8px;width:100%;" onchange="pasteHistorySession(${i},this.selectedIndex)">
-          ${hist.map((h,hi)=>`<option value="${hi}">${fmtD(h.date,true)} · ${h.topKg?h.topKg+'kg':'BW'} · ${h.repsStr} (${h.sets}sets)</option>`).join('')}
-        </select>
-      </div>`:'';})()}
+      ${prevLogHTML(ex,i)}
       ${p?`<div class="plan-hint">Plan: ${p.sets}×${p.reps} · ${p.weight} · ${p.tempo}</div>`:''}
       ${coachHint(ex)}
       ${(()=>{const topKg=Math.max(0,...ex.sets.map(s=>+s.kg||0))||(prev?prev.kg:0);if(!topKg)return'';const wu=warmupRamp(topKg);const pl=platesLabel(topKg);return`<div class="log-helper">🏋 ${topKg}kg = ${pl}${wu.length?' · Warm-up '+wu.map(w=>w+'kg').join(' → ')+' → '+topKg+'kg':''}</div>`;})()}
-      <div class="set-header"><span>#</span><span>Reps/Time</span><span>kg</span><span>Tempo</span><span>Note</span><span>⧉</span><span>−</span></div>
+      ${isCardioEx(ex)?cardioSetsHTML(ex,i):`<div class="set-header"><span>#</span><span>Reps/Time</span><span>kg</span><span>Tempo</span><span>Note</span><span>⧉</span><span>−</span></div>
       ${ex.sets.map((s,si)=>`<div class="set-row">
         <div class="set-num">${si+1}</div>
         <input type="text" value="${esc(s.r||'')}" placeholder="${p?(p.reps.split('/')[si]||p.reps.split('/')[0]):'reps/time'}" onchange="eSet(${i},${si},'r',this.value)">
@@ -2562,7 +2894,7 @@ function renderLogExercises(){
         <label>RPE</label><input type="number" min="1" max="10" step="0.5" value="${s.rpe||''}" placeholder="–" onchange="eSet(${i},${si},'rpe',this.value)">
         <label>Time</label><input type="text" value="${esc(s.d||'')}" placeholder="sec" style="width:64px;" onchange="eSet(${i},${si},'d',this.value)"><button class="set-btn" onclick="startSetTimer(${i},${si})" title="Start the timer for this time">▶</button>
         ${isUnilateral(ex.name)?`<label>Other side</label><input type="number" step="0.5" value="${s.kg2===''||s.kg2==null?'':s.kg2}" placeholder="kg" onchange="eSet(${i},${si},'kg2',parseKg(this.value))">`:''}
-      </div>`).join('')}
+      </div>`).join('')}`}
       <div id="sv-${i}" class="saved-tag">${ex.saved?'✓ Saved':''}</div>
       ${ex.alts.length?`<div class="alt-row">
         <select id="alt-sel-${i}" style="flex:1;font-size:12px;padding:6px;">
@@ -2617,7 +2949,7 @@ function saveWorkout(){
     pain:painJoint?{joint:painJoint,severity:painSev,note:painNote}:null,
     voiceNote:currentVoiceNote||null,
     exercises:currentExercises.map(ex=>({name:ex.name,muscle:ex.muscle,ssLabel:ex.ssLabel||null,
-      sets:ex.sets.filter(s=>s.r||s.kg||s.n||s.d).map(s=>({...s,kg:parseKg(s.kg)}))}))};
+      sets:ex.sets.filter(s=>s.r||s.kg||s.n||s.d||s.km||s.min||s.hr).map(s=>({...s,kg:parseKg(s.kg)}))}))};
   if(editingId){const old=data.find(x=>x.id===editingId);if(old){if(old.garmin)w.garmin=old.garmin;if(old.garminUnlinked)w.garminUnlinked=true;if(old.source==='garmin'){w.source='garmin';w.edited=true;}}}
   if(editingId){const i=data.findIndex(x=>x.id===editingId);if(i>=0)data[i]=w;else data.push(w);}
   else data.push(w);
@@ -3005,7 +3337,7 @@ function calNav(dir){
   renderCalGrid();
 }
 
-const CAL_COLORS={Push:'var(--push)',Pull:'var(--pull)',Legs:'var(--legs)',UpperB:'var(--upb)',Mobility:'var(--mob)',Rehab:'#00B8B8',Other:'var(--text2)'};
+const CAL_COLORS={Push:'var(--push)',Pull:'var(--pull)',Legs:'var(--legs)',UpperB:'var(--upb)',Mobility:'var(--mob)',Rehab:'#00B8B8',Cardio:'#E5334F',Other:'var(--text2)'};
 
 // ─── DRAG RESCHEDULE STATE ────────────────────────────────────────────────────
 let calDragWkId=null;
@@ -3241,7 +3573,7 @@ function calDayClick(dateStr){
         ${w.time?`<span style="font-size:12px;color:var(--text2);">${w.time}</span>`:''}
       </div>
       ${w.exercises.map(ex=>`<div style="font-size:12px;font-weight:600;padding:4px 0;border-bottom:1px solid var(--border);">
-        ${ex.name} <span style="color:var(--text2);font-weight:400;">${ex.sets.map(s=>`${s.r||'—'}${s.kg?'@'+s.kg+'kg':''}`).join(' / ')}</span>
+        ${ex.name} <span style="color:var(--text2);font-weight:400;">${ex.sets.map(s=>setTxt(s,ex.name)).join(' / ')}</span>
       </div>`).join('')}
       ${w.notes?`<div style="font-size:11px;color:var(--text2);margin-top:8px;font-style:italic;">"${w.notes}"</div>`:''}
       <div style="display:flex;gap:6px;margin-top:10px;">
@@ -3464,7 +3796,7 @@ function showDetail(id){
       <div style="font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:800;margin-bottom:6px;">${ex.name} <span style="color:var(--text2);font-weight:400;font-size:11px;">${ex.muscle}</span></div>
       ${ex.sets.map((s,i)=>`<div style="display:flex;gap:8px;font-size:12px;padding:4px 0;border-bottom:1px solid var(--border);align-items:center;flex-wrap:wrap;">
         <span style="color:var(--text3);font-family:'Barlow Condensed',sans-serif;font-weight:700;min-width:16px;">${i+1}</span>
-        <span style="font-weight:600;">${s.r||(s.d?'':'—')} ${s.kg?'@ '+s.kg+'kg':''}</span>
+        <span style="font-weight:600;">${(s.km||s.min)?cardioTxt(s,ex.name):`${s.r||(s.d?'':'—')} ${s.kg?'@ '+s.kg+'kg':''}`}</span>
         ${s.d?`<span style="color:var(--blue);font-size:11px;font-weight:700;">⏱ ${esc(s.d)}s</span>`:''}
         ${s.kg2?`<span style="color:var(--text2);font-size:10px;">(other side ${s.kg2}kg)</span>`:''}
         ${s.rpe?`<span style="color:var(--amber);font-size:10px;font-weight:700;">RPE ${s.rpe}</span>`:''}
@@ -3855,7 +4187,7 @@ function renderPRList(prs){
 }
 
 function renderVolChart(data){
-  const tc={};const cols={Push:'255,77,0',Pull:'0,102,255',Legs:'139,0,255',UpperB:'0,170,68',Mobility:'255,136,0',Rehab:'0,184,184',Other:'100,100,100'};
+  const tc={};const cols={Push:'255,77,0',Pull:'0,102,255',Legs:'139,0,255',UpperB:'0,170,68',Mobility:'255,136,0',Rehab:'0,184,184',Cardio:'229,51,79',Other:'100,100,100'};
   data.forEach(w=>{const t=w.type||'Other';tc[t]=(tc[t]||0)+w.exercises.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(+s.r||0)*(+s.kg||0),0),0);});
   const el=document.getElementById('volChart');if(!el)return;
   if(volCh)volCh.destroy();
@@ -3911,7 +4243,7 @@ function showTypeChart(type,btn){
   const data=wLoad().filter(w=>w.type===type);
   const el=document.getElementById('type-chart-content');if(!el)return;
   if(!data.length){el.innerHTML='<div style="font-size:12px;color:var(--text2);margin-top:8px;">No '+type+' sessions yet.</div>';return;}
-  const msm={};data.forEach(w=>w.exercises.forEach(e=>{msm[e.muscle]=(msm[e.muscle]||0)+e.sets.length;}));
+  const msm={};data.forEach(w=>w.exercises.forEach(e=>{if(e.muscle==='Cardio')return;msm[e.muscle]=(msm[e.muscle]||0)+e.sets.length;}));
   const total=Object.values(msm).reduce((a,b)=>a+b,0);
   const last5=data.slice(-5);
   const maxVol=Math.max(...last5.map(w=>w.exercises.reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(+s.r||0)*(+s.kg||0),0),0)),1);
@@ -4002,7 +4334,7 @@ function renderProgHeatmap(){
 }
 
 const PROG_TYPES=['Push','Pull','Legs','UpperB'];
-const PROG_TYPE_COLORS={Push:'#FF4D00',Pull:'#0066FF',Legs:'#8B00FF',UpperB:'#00AA44',Mobility:'#FF8800',Rehab:'#00B8B8',Other:'#888888'};
+const PROG_TYPE_COLORS={Push:'#FF4D00',Pull:'#0066FF',Legs:'#8B00FF',UpperB:'#00AA44',Mobility:'#FF8800',Rehab:'#00B8B8',Cardio:'#E5334F',Other:'#888888'};
 // 16-color palette for multi-line charts
 const CHART_PALETTE=['#FF2D2D','#0066FF','#FF8800','#00AA44','#8B00FF','#00B8B8','#FFD600','#FF6B9D','#00CC88','#FF5500','#7B68EE','#20B2AA','#FF1493','#32CD32','#FF8C00','#9370DB'];
 const progChartTextColor=()=>isDark?'#CCCCCC':'#555555';
@@ -4162,6 +4494,8 @@ function renderProgressPage(){
         <div id="progGarminNote" style="font-size:11px;color:var(--text2);margin-top:4px;"></div>
       </div>
 
+      <div id="progCardio"></div>
+
       <!-- SESSION LENGTH -->
       <div class="card">
         <div class="section-title" style="margin-top:0;">Session Length — last 20</div>
@@ -4191,7 +4525,7 @@ function renderProgressPage(){
   renderProgInsights2();
   renderProgLenChart();
   renderProgHeatmap();
-  renderProgShoulder();renderProgGarmin();
+  renderProgShoulder();renderProgGarmin();try{renderProgCardio();}catch(e){}
 }
 
 function switchProgType(type,btn){
@@ -5285,7 +5619,7 @@ function exportTxt(){
   data.slice().reverse().forEach(w=>{
     txt+=`\n${fmtD(w.date)}${w.time?' '+w.time:''} — ${w.type} [${getPhase(w.date)}]\n`;
     if(w.recovery)txt+=`Recovery: ${w.recovery}\n`;
-    w.exercises.forEach(ex=>{txt+=`  ${ex.name}\n`;ex.sets.forEach((s,i)=>txt+=`    ${i+1}: ${s.r||'—'}r @ ${s.kg||'—'}kg${s.t?' | '+s.t:''}${s.n?' | '+s.n:''}\n`);});
+    w.exercises.forEach(ex=>{txt+=`  ${ex.name}\n`;ex.sets.forEach((s,i)=>txt+=(s.km||s.min)?`    ${i+1}: ${cardioTxt(s,ex.name)}${s.n?' | '+s.n:''}\n`:`    ${i+1}: ${s.r||'—'}r @ ${s.kg||'—'}kg${s.t?' | '+s.t:''}${s.n?' | '+s.n:''}\n`);});
     if(w.notes)txt+=`  Notes: "${w.notes}"\n`;
   });
   txt+=`\nRECOVERY LOG\n`;
@@ -5388,7 +5722,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 if('serviceWorker' in navigator && location.hostname !== 'www.claudeusercontent.com'){
   window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js?v=15',{updateViaCache:'none'}).then(reg=>{
+    navigator.serviceWorker.register('./sw.js?v=16',{updateViaCache:'none'}).then(reg=>{
       reg.update();
       if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});}
       reg.addEventListener('updatefound',()=>{
