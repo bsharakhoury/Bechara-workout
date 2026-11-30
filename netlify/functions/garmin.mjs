@@ -9,6 +9,7 @@
 //
 // Endpoint paths and field names come from Garmin's official Swagger document (checked 2026-11-29).
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { inflateRawSync } from 'node:zlib';
 
 const BASE = 'https://personal.connectapi.garmin.com';
 const TOKEN_URL = BASE + '/personalapitoken-service/personal-api/personal-api-key/token';
@@ -75,6 +76,20 @@ async function garminGet(path) {
     const text = await r.text();
     if (!text) return null;
     try { return JSON.parse(text); } catch { return null; }
+  }
+  throw new UpstreamError(401);
+}
+
+// Binary variant (FIT download). Same token/retry rules; capped at 8 MB.
+async function garminGetRaw(path) {
+  let token = await fetchToken(false);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetch(BASE + path, { headers: { Authorization: 'Bearer ' + token } });
+    if (r.status === 401 && attempt === 0) { tokenCache = { token: null, at: 0 }; token = await fetchToken(true); continue; }
+    if (r.status === 404 || r.status === 204) return null;
+    if (!r.ok) throw new UpstreamError(r.status);
+    const buf = Buffer.from(await r.arrayBuffer());
+    return buf.length && buf.length <= 8 * 1024 * 1024 ? buf : null;
   }
   throw new UpstreamError(401);
 }
@@ -152,6 +167,61 @@ export function normActivity(a) {
   };
 }
 
+// ── FIT: per-set reps / weight / time for a strength activity ───────────────
+// Garmin's download is a ZIP holding one .fit. Minimal reader: central directory -> first entry (stored or deflate).
+export function unzipFirst(buf) {
+  if (buf.length < 30 || buf.readUInt32LE(0) !== 0x04034b50) return buf;          // already a bare FIT
+  let e = buf.length - 22;
+  while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
+  if (e < 0) return null;
+  const cd = buf.readUInt32LE(e + 16);
+  if (buf.readUInt32LE(cd) !== 0x02014b50) return null;
+  const method = buf.readUInt16LE(cd + 10), csize = buf.readUInt32LE(cd + 20), lho = buf.readUInt32LE(cd + 42);
+  const start = lho + 30 + buf.readUInt16LE(lho + 26) + buf.readUInt16LE(lho + 28);
+  const data = buf.subarray(start, start + csize);
+  if (method === 0) return data;
+  if (method === 8) return inflateRawSync(data, { maxOutputLength: 16 * 1024 * 1024 });
+  return null;
+}
+const snake = s => String(s).replace(/([A-Z])/g, '_$1').replace(/^_/, '').toUpperCase();
+export async function normFit(raw) {
+  const fit = unzipFirst(raw);
+  if (!fit) return null;
+  const { Decoder, Stream, Profile } = await import('@garmin/fitsdk');
+  const dec = new Decoder(Stream.fromBuffer(fit));
+  if (!dec.isFIT()) return null;
+  const { messages } = dec.read({ applyScaleAndOffset: true, expandSubFields: true, expandComponents: true, convertTypesToStrings: true, convertDateTimesToDates: true, includeUnknownData: false, mergeHeartRates: false });
+  const T = Profile.types;
+  const subName = (cat, n) => {
+    if (n == null) return null;
+    if (typeof n === 'string') return snake(n);
+    const t = T[cat + 'ExerciseName'];
+    return t && t[n] ? snake(t[n]) : null;
+  };
+  const steps = (messages.workoutStepMesgs || []).slice(0, 200).map(m => ({
+    i: num(m.messageIndex), name: m.wktStepName || null, notes: m.notes || null,
+    cat: Array.isArray(m.exerciseCategory) ? null : (m.exerciseCategory ? snake(m.exerciseCategory) : null),
+  }));
+  const all = messages.setMesgs || [];
+  const sets = [];
+  for (let k = 0; k < all.length && sets.length < 300; k++) {
+    const s = all[k];
+    if (s.setType !== 'active') continue;
+    const catRaw = Array.isArray(s.category) ? s.category[0] : s.category;
+    const subRaw = Array.isArray(s.categorySubtype) ? s.categorySubtype[0] : s.categorySubtype;
+    const next = all[k + 1];
+    sets.push({
+      i: num(s.messageIndex), step: num(s.wktStepIndex),
+      cat: catRaw ? snake(catRaw) : null, sub: catRaw ? subName(catRaw, subRaw) : null,
+      reps: num(s.repetitions), kg: num(s.weight) == null || s.weight <= 0 ? null : round(s.weight, 1),
+      durSec: num(s.duration) == null ? null : Math.round(s.duration),
+      restSec: next && next.setType === 'rest' && num(next.duration) != null ? Math.round(next.duration) : null,
+      start: s.startTime instanceof Date ? s.startTime.toISOString() : null,
+    });
+  }
+  return { steps, sets };
+}
+
 // ── resources ───────────────────────────────────────────────────────────────
 async function dayRecord(date) {
   const [sleep, hrv, summary] = await Promise.all([
@@ -216,6 +286,14 @@ async function handle(url) {
     if (!/^\d{1,15}$/.test(p.id || '')) return json(400, { ok: false, error: 'bad id' });
     const a = await garminGet('/activity-service/activity/' + p.id);
     return json(200, { ok: true, fetchedAt: new Date().toISOString(), data: normActivity(a) });
+  }
+  if (resource === 'activityfit') {
+    if (!/^\d{1,15}$/.test(p.id || '')) return json(400, { ok: false, error: 'bad id' });
+    const [raw, wk] = await Promise.all([garminGetRaw('/download-service/files/activity/' + p.id), garminGet('/activity-service/activity/' + p.id + '/workouts')]);
+    let fit = null;
+    try { fit = raw ? await normFit(raw) : null; } catch { fit = null; }       // an unreadable FIT must not break the sync
+    const w = Array.isArray(wk) && wk[0] ? wk[0] : null;
+    return json(200, { ok: true, fetchedAt: new Date().toISOString(), data: { id: p.id, workoutName: w && w.workoutName || null, workoutSteps: w && Array.isArray(w.steps) ? w.steps.slice(0, 200).map(x => ({ i: num(x.stepIndex), name: x.name || null })) : null, fit } });
   }
   if (resource === 'hrzones') {
     const z = await garminGet('/biometric-service/heartRateZones/v2');

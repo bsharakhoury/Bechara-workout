@@ -141,3 +141,53 @@ test('secrets never appear in any response body', async () => {
     assert.ok(!t.includes('test-key-not-real') && !t.includes('open-sesame') && !t.includes('eyJ.fake.jwt'));
   }
 });
+
+// ── FIT: per-set import (V16) ──
+import { Encoder, Profile } from '@garmin/fitsdk';
+import { deflateRawSync } from 'node:zlib';
+function makeFit() {
+  const e = new Encoder(); const t0 = new Date('2026-11-30T07:00:00Z'); const at = s => new Date(t0.getTime() + s * 1000);
+  e.onMesg(Profile.MesgNum.FILE_ID, { type: 'activity', manufacturer: 'garmin', product: 1, timeCreated: t0, serialNumber: 1 });
+  e.onMesg(Profile.MesgNum.WORKOUT_STEP, { messageIndex: 0, wktStepName: 'Goblet Squat', notes: 'Goblet Squat · 8–10 · tempo 3-1-1', exerciseCategory: 'squat', durationType: 'reps', durationValue: 8 });
+  const sq = Object.entries(Profile.types.squatExerciseName).find(([, v]) => v === 'gobletSquat')[0];
+  e.onMesg(Profile.MesgNum.SET, { timestamp: at(40), startTime: at(0), duration: 40, repetitions: 9, weight: 16, setType: 'active', category: ['squat'], categorySubtype: [+sq], messageIndex: 0, wktStepIndex: 0 });
+  e.onMesg(Profile.MesgNum.SET, { timestamp: at(160), startTime: at(40), duration: 120, setType: 'rest', messageIndex: 1 });
+  e.onMesg(Profile.MesgNum.SET, { timestamp: at(200), startTime: at(160), duration: 40, repetitions: 8, setType: 'active', category: ['squat'], categorySubtype: [+sq], messageIndex: 2, wktStepIndex: 0 });
+  e.onMesg(Profile.MesgNum.SESSION, { timestamp: at(3600), startTime: at(0), totalElapsedTime: 3600, totalTimerTime: 3500, sport: 'training', subSport: 'strengthTraining' });
+  return Buffer.from(e.close());
+}
+function zipOf(buf) {
+  const name = Buffer.from('a.fit'), data = deflateRawSync(buf);
+  const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(8, 8); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(buf.length, 22); lh.writeUInt16LE(name.length, 26);
+  const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0); cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6); cd.writeUInt16LE(8, 10); cd.writeUInt32LE(data.length, 20); cd.writeUInt32LE(buf.length, 24); cd.writeUInt16LE(name.length, 28); cd.writeUInt32LE(0, 42);
+  const cdOff = 30 + name.length + data.length;
+  const eocd = Buffer.alloc(22); eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(1, 8); eocd.writeUInt16LE(1, 10); eocd.writeUInt32LE(46 + name.length, 12); eocd.writeUInt32LE(cdOff, 16);
+  return Buffer.concat([lh, name, data, cd, name, eocd]);
+}
+const fitRoutes = zip => [tokenRoute,
+  [/download-service\/files\/activity\/\d+/, () => new Response(zip, { status: 200 })],
+  [/activity\/\d+\/workouts/, () => ok([{ index: 0, workoutName: 'Bash P6 Day A Legs A', steps: [{ stepIndex: 0, name: 'Goblet Squat' }] }])]];
+
+test('activityfit: zipped FIT → per-set reps/kg/time + workout name', async () => {
+  mockFetch(fitRoutes(zipOf(makeFit())));
+  const r = await handler(req('resource=activityfit&id=123'));
+  assert.equal(r.status, 200);
+  const { data } = await r.json();
+  assert.equal(data.workoutName, 'Bash P6 Day A Legs A');
+  assert.equal(data.fit.sets.length, 2);                                   // rest sets are folded into restSec, not listed
+  assert.deepEqual([data.fit.sets[0].reps, data.fit.sets[0].kg, data.fit.sets[0].durSec, data.fit.sets[0].restSec], [9, 16, 40, 120]);
+  assert.equal(data.fit.sets[0].cat, 'SQUAT'); assert.equal(data.fit.sets[0].sub, 'GOBLET_SQUAT');
+  assert.equal(data.fit.sets[1].kg, null);                                 // no weight entered on the watch
+  assert.equal(data.fit.steps[0].notes, 'Goblet Squat · 8–10 · tempo 3-1-1');
+});
+test('activityfit: bare (unzipped) FIT works; garbage does not break the sync', async () => {
+  mockFetch(fitRoutes(makeFit()));
+  assert.equal((await (await handler(req('resource=activityfit&id=123'))).json()).data.fit.sets.length, 2);
+  mockFetch(fitRoutes(Buffer.from('not a fit file at all, just text')));
+  const r = await handler(req('resource=activityfit&id=123'));
+  assert.equal(r.status, 200); assert.equal((await r.json()).data.fit, null);
+});
+test('activityfit: id validated', async () => {
+  mockFetch(fitRoutes(makeFit()));
+  assert.equal((await handler(req('resource=activityfit&id=../x'))).status, 400);
+});

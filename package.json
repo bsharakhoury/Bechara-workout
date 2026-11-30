@@ -1,0 +1,8 @@
+{
+  "name": "bash-training",
+  "private": true,
+  "description": "Bash Training PWA. package.json exists only so Netlify installs the function's one dependency.",
+  "dependencies": {
+    "@garmin/fitsdk": "21.222.0"
+  }
+}

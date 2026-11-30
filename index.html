@@ -666,8 +666,8 @@ const MUSCLE_GUESS=[[/calf|calves/i,'Calves'],[/abs|core|crunch|scissor|plank|de
 function guessMuscle(name){for(const[r,m]of MUSCLE_GUESS)if(r.test(name))return m;return'Other';}
 
 // ─── V12 ADDITIONS — plates, warm-up, 1RM, tonnage, readiness, cues, status ──
-const APP_VERSION='V15';
-const APP_BUILD='2026-11-29d';
+const APP_VERSION='V16';
+const APP_BUILD='2026-11-30a';
 const DEFAULT_PLATES=[25,20,15,10,5,2.5,1.25]; // kg per side, standard Olympic set
 const DEFAULT_BAR=20;
 const UNI_RX=/single-leg|single-arm|bulgarian|unilateral|per leg|per arm|each side|split squat/i;
@@ -2618,7 +2618,7 @@ function saveWorkout(){
     voiceNote:currentVoiceNote||null,
     exercises:currentExercises.map(ex=>({name:ex.name,muscle:ex.muscle,ssLabel:ex.ssLabel||null,
       sets:ex.sets.filter(s=>s.r||s.kg||s.n||s.d).map(s=>({...s,kg:parseKg(s.kg)}))}))};
-  if(editingId){const old=data.find(x=>x.id===editingId);if(old){if(old.garmin)w.garmin=old.garmin;if(old.garminUnlinked)w.garminUnlinked=true;}}
+  if(editingId){const old=data.find(x=>x.id===editingId);if(old){if(old.garmin)w.garmin=old.garmin;if(old.garminUnlinked)w.garminUnlinked=true;if(old.source==='garmin'){w.source='garmin';w.edited=true;}}}
   if(editingId){const i=data.findIndex(x=>x.id===editingId);if(i>=0)data[i]=w;else data.push(w);}
   else data.push(w);
   data.sort((a,b)=>a.date.localeCompare(b.date));
@@ -3532,7 +3532,7 @@ function editWk(id){
   },60);
   showPg('log');
 }
-function delWk(id){if(!confirm('Delete this session?'))return;wSave(wLoad().filter(w=>w.id!==id));syncToGSheet();toast('Session deleted');renderHistWk();if(document.getElementById('cal-grid')){renderCalGrid();renderCalUpcoming();renderCalThisWeek();}}
+function delWk(id){if(!confirm('Delete this session?'))return;garminDismissFor(id);wSave(wLoad().filter(w=>w.id!==id));syncToGSheet();toast('Session deleted');renderHistWk();if(document.getElementById('cal-grid')){renderCalGrid();renderCalUpcoming();renderCalThisWeek();}}
 
 // ─── REPORT PAGE ─────────────────────────────────────────────────────────────
 let volCh=null;
@@ -4512,7 +4512,9 @@ async function garminSync(manual){
     (ra.data||[]).forEach(a=>{if(a&&a.id)st.activities[a.id]=Object.assign({},st.activities[a.id]||{},a);});
     try{const rv=await garminCall('resource=vo2&from='+addDays(today,-30)+'&to='+today);(rv.data||[]).forEach(x=>{if(x.date&&x.vo2max!=null)st.vo2[x.date]=x.vo2max;});}catch(e){}
     st.lastSync=Date.now();st.lastSyncDate=today;st.status='ok';st.error='';
-    garminSave(st);garminAfterSync();
+    garminSave(st);
+    try{garminAttachAll();await garminImportNew();}catch(e){}
+    garminAfterSync();
     if(manual)toast('✓ Garmin synced');
   }catch(e){
     st.status='error';st.error=e.status===401?'Wrong passphrase':(e.message||'failed');garminSave(st);
@@ -4547,7 +4549,7 @@ function garminAttachAll(){
   const wk=wLoad();if(!wk.length)return;
   const claimed=new Set(wk.filter(w=>w.garmin&&w.garmin.manual).map(w=>String(w.garmin.activityId)));
   const byDate={};acts.forEach(a=>{const d=(a.startLocal||'').slice(0,10);if(d)(byDate[d]=byDate[d]||[]).push(a);});
-  let changed=false;
+  let changed=false;const drop=new Set();
   [...new Set(wk.map(w=>w.date))].forEach(date=>{
     const ws=wk.filter(w=>w.date===date&&!(w.garmin&&w.garmin.manual)&&!w.garminUnlinked);
     const cands=(byDate[date]||[]).filter(a=>!claimed.has(String(a.id)));
@@ -4560,15 +4562,15 @@ function garminAttachAll(){
       else if(!(ws.length===1&&cands.length===1))return;      // no times to compare: only a lone session + lone activity
       pairs.push({w,a,d:d==null?999:d});
     }));
-    pairs.sort((x,y)=>x.d-y.d);
+    pairs.sort((x,y)=>((x.w.source==='garmin')-(y.w.source==='garmin'))||x.d-y.d);
     const usedW=new Set(),usedA=new Set();
     pairs.forEach(p=>{if(usedW.has(p.w.id)||usedA.has(p.a.id))return;usedW.add(p.w.id);usedA.add(p.a.id);
       const g=garminSummaryOf(p.a);if(JSON.stringify(p.w.garmin)!==JSON.stringify(g)){p.w.garmin=g;changed=true;}});
-    ws.forEach(w=>{if(!usedW.has(w.id)&&w.garmin&&w.garmin.source==='garmin'&&!w.garmin.manual){delete w.garmin;changed=true;}});
+    ws.forEach(w=>{if(usedW.has(w.id))return;if(w.source==='garmin'&&!w.edited){drop.add(w.id);changed=true;return;}if(w.garmin&&w.garmin.source==='garmin'&&!w.garmin.manual){delete w.garmin;changed=true;}});
   });
-  if(changed)wSave(wk);
+  if(changed)wSave(drop.size?wk.filter(w=>!drop.has(w.id)):wk);
 }
-function garminUnlink(wid){const wk=wLoad(),w=wk.find(x=>x.id===wid);if(!w)return;delete w.garmin;w.garminUnlinked=true;wSave(wk);document.querySelectorAll(".overlay").forEach(o=>o.remove());showDetail(wid);}
+function garminUnlink(wid){const wk=wLoad(),w=wk.find(x=>x.id===wid);if(!w)return;if(w.garmin)garminDismiss(w.garmin.activityId);delete w.garmin;w.garminUnlinked=true;wSave(wk);document.querySelectorAll(".overlay").forEach(o=>o.remove());showDetail(wid);}
 function garminLink(wid,aid){
   const a=garminLoad().activities[aid];if(!a)return;
   const wk=wLoad(),w=wk.find(x=>x.id===wid);if(!w)return;
@@ -4587,7 +4589,7 @@ function garminLinkPicker(wid){
 }
 function garminChipHTML(w){
   const g=w.garmin;if(!g||g.avgHr==null)return'';
-  return`<span class="g-chip">⌚ ❤ ${Math.round(g.avgHr)}${g.maxHr!=null?'/'+Math.round(g.maxHr):''}${g.calories!=null?' · '+g.calories+' kcal':''}</span>`;
+  return`<span class="g-chip">⌚ ${w.source==='garmin'&&!w.edited?'from watch · ':''}❤ ${Math.round(g.avgHr)}${g.maxHr!=null?'/'+Math.round(g.maxHr):''}${g.calories!=null?' · '+g.calories+' kcal':''}</span>`;
 }
 function garminDetailHTML(w){
   const g=w.garmin;
@@ -4606,9 +4608,86 @@ function garminDetailHTML(w){
       ${g.trainingLoad!=null?`<span>load <b>${g.trainingLoad}</b></span>`:''}${g.bodyBatteryDiff!=null?`<span>Body Battery <b>${g.bodyBatteryDiff>0?'+':''}${g.bodyBatteryDiff}</b></span>`:''}
     </div>
     ${tot?`<div style="display:flex;height:9px;border-radius:5px;overflow:hidden;margin:4px 0 2px;">${z.map((s,i)=>`<div title="Zone ${i+1}: ${Math.round((s||0)/60)} min" style="flex:${s||0};background:${zc[i]};"></div>`).join('')}</div><div style="font-size:10px;color:var(--text2);">Time in zones: ${z.map((s,i)=>'Z'+(i+1)+' '+Math.round((s||0)/60)+'m').join(' · ')}</div>`:''}
-    ${g.totalSets!=null?`<div style="font-size:11px;color:var(--text2);margin-top:4px;">Watch counted ${g.totalSets} sets${g.totalReps!=null?' · '+g.totalReps+' reps':''} (approximate — your logged sets are the record).</div>`:''}
+    ${w.source==='garmin'?`<div style="font-size:11px;color:var(--text2);margin-top:4px;">This session was logged from your watch — you can edit reps and weights like any other.</div>`:''}
+    ${g.totalSets!=null&&w.source!=='garmin'?`<div style="font-size:11px;color:var(--text2);margin-top:4px;">Watch counted ${g.totalSets} sets${g.totalReps!=null?' · '+g.totalReps+' reps':''} (approximate — your logged sets are the record).</div>`:''}
     ${sets?`<div style="font-size:10px;color:var(--text3);margin-top:2px;">${sets.map(s=>esc(String(s.category||'').replace(/_/g,' ').toLowerCase())+' '+(s.sets||'?')+'×'+(s.reps||'?')+(s.maxWeightKg?' @'+s.maxWeightKg+'kg':'')).join(' · ')}</div>`:''}
   </div>`;
+}
+
+
+// ═══ V16: WATCH → APP. A strength activity you followed on the watch becomes a logged session in the app ═══
+// Matching rule stays the same as V15 (a session you logged by hand always wins the activity). Only activities that start
+// on/after the day this feature first ran are imported, so no history is backfilled into duplicates.
+const GX={"SQUAT/GOBLET_SQUAT":"Goblet Squat","DEADLIFT/BARBELL_DEADLIFT":"Barbell Deadlift","HIP_RAISE/BARBELL_HIP_THRUST_WITH_BENCH":"Barbell Hip Thrust","SQUAT/LEG_PRESS":"Leg Press (two legs)","LUNGE/WALKING_DUMBBELL_LUNGE":"Walking Lunges","LEG_CURL/LEG_CURL":"Leg Curl","DEADLIFT/SINGLE_LEG_ROMANIAN_DEADLIFT_WITH_DUMBBELL":"Single-Leg Romanian Deadlift","CALF_RAISE/STANDING_CALF_RAISE":"Leg Press Calf Raises","SHOULDER_STABILITY/LYING_EXTERNAL_ROTATION":"Side-lying External Rotation","SHOULDER_STABILITY/BAND_EXTERNAL_ROTATION":"Band External Rotation (0–30°)","LATERAL_RAISE/SCAPTION":"Scaption Raise to 90°","LATERAL_RAISE/WALL_SLIDE":"Serratus Wall Slide","SHOULDER_STABILITY/FLOOR_Y_RAISE":"Prone Y Raise","SHOULDER_STABILITY/FLOOR_T_RAISE":"Prone T Raise","TRICEPS_EXTENSION/ROPE_PRESSDOWN":"Triceps Rope Pushdown","CURL/STANDING_EZ_BAR_BICEPS_CURL":"EZ Bar Curl","CURL/DUMBBELL_HAMMER_CURL":"Hammer Curl","CURL/EZ_BAR_PREACHER_CURL":"Preacher Curl","DEADLIFT/ROMANIAN_DEADLIFT":"Romanian Deadlift (RDL)","LUNGE/BACK_FOOT_ELEVATED_DUMBBELL_SPLIT_SQUAT":"Dumbbell Split Squat (rear foot on a bench)","HIP_STABILITY/DEAD_BUG":"Dead Bug","CARRY/FARMERS_CARRY":"Suitcase Carry","PULL_UP/LAT_PULLDOWN":"Lat Pulldown","ROW/SEATED_CABLE_ROW":"Cable Seated Row","ROW/CHEST_SUPPORTED_DUMBBELL_ROW":"Chest-Supported Row","ROW/FACE_PULL":"Cable Face Pull","FLYE/SINGLE_ARM_STANDING_CABLE_REVERSE_FLYE":"Rear Delt Cable Fly","SHOULDER_STABILITY/CABLE_EXTERNAL_ROTATION":"Cable External Rotation","BENCH_PRESS/INCLINE_DUMBBELL_BENCH_PRESS":"Incline DB Press","BENCH_PRESS/DUMBBELL_BENCH_PRESS":"Neutral-Grip Flat DB Press","TRICEPS_EXTENSION/LYING_EZ_BAR_TRICEPS_EXTENSION":"EZ Bar Skull Crusher","FLYE/CABLE_CROSSOVER":"Cable Chest Fly","PULL_UP/NEUTRAL_GRIP_PULL_UP":"Neutral-Grip Pull-Ups","PULL_UP/WIDE_GRIP_PULL_UP":"Wide Pull-Ups","PULL_UP/STANDING_CABLE_PULLOVER":"Cable Pullover","ROW/T_BAR_ROW":"T-Bar Row","SQUAT/BARBELL_FRONT_SQUAT":"Strap Front Squat (empty bar first)","SHOULDER_PRESS/DUMBBELL_SHOULDER_PRESS":"Standing DB Shoulder Press","LATERAL_RAISE/DUMBBELL_LATERAL_RAISE":"DB Lateral Raise","LATERAL_RAISE/SEATED_LATERAL_RAISE":"DB Lateral Raise — seated","BENCH_PRESS/BARBELL_BENCH_PRESS":"Barbell Chest Press","BENCH_PRESS/CLOSE_GRIP_BARBELL_BENCH_PRESS":"Close-Grip Barbell Press"};
+function garminDismiss(aid){if(aid==null)return;const g=garminLoad();g.dismissed=g.dismissed||{};g.dismissed[aid]=1;garminSave(g);}
+function garminDismissFor(wid){const w=wLoad().find(x=>x.id===wid);if(w&&w.garmin&&w.garmin.activityId!=null)garminDismiss(w.garmin.activityId);}
+function lastSetKgs(name){ // per-set weights of the most recent logged session containing this exercise
+  const wk=wLoad();
+  for(let i=wk.length-1;i>=0;i--){const ex=(wk[i].exercises||[]).find(e=>e.name===name);if(ex){const kgs=ex.sets.map(s=>+s.kg||0);if(kgs.some(k=>k>0))return kgs;}}
+  return [];
+}
+function garminExName(s,fit){
+  const st=s.step!=null&&fit.steps?fit.steps.find(x=>x.i===s.step):null;
+  const note=st&&st.notes?String(st.notes).split(' · ')[0].trim():'';
+  if(note)return note;                                   // the step description the app itself wrote starts with the exercise name
+  if(st&&st.name&&progExerciseNames().has(st.name))return st.name;
+  const k=(s.cat||'')+'/'+(s.sub||'');if(GX[k])return GX[k];
+  const pretty=x=>String(x).toLowerCase().replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+  return s.sub?pretty(s.sub):s.cat?pretty(s.cat):'Exercise';
+}
+function garminBuildWorkout(a,fx){
+  const date=(a.startLocal||'').slice(0,10);
+  const wm=/Bash P(\d+) Day ([A-F])/i.exec((fx&&fx.workoutName)||a.name||'');
+  const phase=wm?'Phase'+wm[1]:getPhase(date),dayKey=wm?wm[2].toUpperCase():undefined;
+  const day=wm&&PROGS[phase]&&PROGS[phase][dayKey];
+  const type=day?day.type:'Other';
+  const fit=fx&&fx.fit,pm=progExerciseNames(),em=buildExMap();
+  const muscleOf=nm=>(pm.get(nm)&&pm.get(nm).muscle)||(em[nm]&&em[nm].muscle)||'';
+  const note=['⌚ Logged from your Garmin watch.'];
+  let exercises=[];
+  if(fit&&fit.sets&&fit.sets.length){
+    const order=[],map={};
+    fit.sets.forEach(s=>{const nm=garminExName(s,fit);if(!map[nm]){map[nm]=[];order.push(nm);}map[nm].push(s);});
+    let carried=false;
+    exercises=order.map(nm=>{
+      const last=lastSetKgs(nm);
+      return{name:nm,muscle:muscleOf(nm),ssLabel:null,sets:map[nm].map((s,i)=>{
+        let kg=s.kg;if(kg==null&&last.length){kg=last[Math.min(i,last.length-1)];if(kg)carried=true;}
+        return{...BLANK_SET(),r:s.reps!=null?s.reps:'',kg:kg==null||kg===0?'':kg,d:s.reps==null&&s.durSec?String(s.durSec):'',n:s.restSec!=null?'rest '+s.restSec+'s':''};
+      })};
+    });
+    note.push('Reps and rest are the watch’s.'+(carried?' Weights the watch didn’t record were carried over from your last session — adjust if they differ.':''));
+  }else if(day){
+    exercises=day.exercises.filter(e=>!/^Abs/i.test(e.name)).map(e=>{
+      const last=lastSetKgs(e.name),n=typeof e.sets==='number'?e.sets:3,r=parseInt(String(e.reps))||'';
+      return{name:e.name,muscle:e.muscle||muscleOf(e.name),ssLabel:null,sets:Array.from({length:n},(_,i)=>({...BLANK_SET(),r,kg:last.length?last[Math.min(i,last.length-1)]:''}))};
+    });
+    note.push('The watch sent no set-by-set data, so this is the planned session marked as done — check the reps and weights.');
+  }else note.push('The watch sent no set-by-set data.');
+  const t=((a.startLocal||'').split(/[T ]/)[1]||'').slice(0,5),sm=_tmin(t),dm=a.durationSec?Math.round(a.durationSec/60):null;
+  const em2=sm!=null&&dm!=null?(sm+dm)%1440:null;
+  return{id:'g'+a.id,date,time:t,endTime:em2==null?'':String(Math.floor(em2/60)).padStart(2,'0')+':'+String(em2%60).padStart(2,'0'),
+    durationMins:dm,type,notes:note.join(' '),recovery:'',phase:getPhase(date),dayKey,pain:null,voiceNote:null,
+    exercises,source:'garmin',garmin:garminSummaryOf(a)};
+}
+async function garminImportNew(){
+  let st=garminLoad();const today=todayStr();
+  if(!st.importFrom){st.importFrom=today;garminSave(st);}
+  const taken=new Set(wLoad().filter(w=>w.garmin).map(w=>String(w.garmin.activityId)));
+  const cand=Object.values(st.activities).filter(a=>_isStrength(a)&&(a.startLocal||'').slice(0,10)>=st.importFrom&&!taken.has(String(a.id))&&!(st.dismissed&&st.dismissed[a.id])&&(a.durationSec||0)>=300)
+    .sort((x,y)=>String(x.startLocal).localeCompare(String(y.startLocal)));
+  let n=0;
+  for(const a of cand){
+    let fx=null;
+    try{fx=(await garminCall('resource=activityfit&id='+encodeURIComponent(a.id))).data;}catch(e){fx=null;}
+    if(fx===null)continue;          // the call failed: try again next sync rather than log an empty session
+    const wk=wLoad();
+    if(wk.some(w=>w.id==='g'+a.id))continue;
+    wk.push(garminBuildWorkout(a,fx));wk.sort((x,y)=>(x.date+(x.time||'')).localeCompare(y.date+(y.time||'')));
+    wSave(wk);n++;
+  }
+  if(n)toast('⌚ '+n+' session'+(n>1?'s':'')+' logged from your watch');
+  return n;
 }
 
 // ── recovery autofill (manual always wins) ──
@@ -5309,7 +5388,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 });
 if('serviceWorker' in navigator && location.hostname !== 'www.claudeusercontent.com'){
   window.addEventListener('load',()=>{
-    navigator.serviceWorker.register('./sw.js?v=14',{updateViaCache:'none'}).then(reg=>{
+    navigator.serviceWorker.register('./sw.js?v=15',{updateViaCache:'none'}).then(reg=>{
       reg.update();
       if(reg.waiting){reg.waiting.postMessage({type:'SKIP_WAITING'});}
       reg.addEventListener('updatefound',()=>{
