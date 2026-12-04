@@ -50,14 +50,16 @@ async function mapLimit(items, limit, fn) {
 }
 
 // ── Garmin access ───────────────────────────────────────────────────────────
-class UpstreamError extends Error { constructor(status) { super('upstream'); this.status = status; } }
+// `via` is only the Garmin service name (e.g. 'sleep-service'): safe to show, carries no key, date or value
+class UpstreamError extends Error { constructor(status, via) { super('upstream'); this.status = status; this.via = via || null; } }
+const viaOf = path => (/^\/([\w-]+)/.exec(path) || [])[1] || null;
 
 async function fetchToken(force = false) {
   if (!force && tokenCache.token && Date.now() - tokenCache.at < TOKEN_TTL_MS) return tokenCache.token;
   const key = process.env.GARMIN_API_KEY;
   if (!key) throw new UpstreamError(0);
   const r = await fetch(TOKEN_URL, { method: 'POST', headers: { Authorization: 'ApiKey ' + key } });
-  if (!r.ok) throw new UpstreamError(r.status);
+  if (!r.ok) throw new UpstreamError(r.status, 'token');
   let t = (await r.text()).trim();
   if (t.startsWith('{')) { try { const o = JSON.parse(t); t = o.accessToken || o.access_token || o.token || ''; } catch { t = ''; } }
   if (!t) throw new UpstreamError(502);
@@ -72,7 +74,7 @@ async function garminGet(path) {
     const r = await fetch(BASE + path, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' } });
     if (r.status === 401 && attempt === 0) { tokenCache = { token: null, at: 0 }; token = await fetchToken(true); continue; }
     if (r.status === 404 || r.status === 204) return null;       // no data for that day
-    if (!r.ok) throw new UpstreamError(r.status);
+    if (!r.ok) throw new UpstreamError(r.status, viaOf(path));
     const text = await r.text();
     if (!text) return null;
     try { return JSON.parse(text); } catch { return null; }
@@ -87,7 +89,7 @@ async function garminGetRaw(path) {
     const r = await fetch(BASE + path, { headers: { Authorization: 'Bearer ' + token } });
     if (r.status === 401 && attempt === 0) { tokenCache = { token: null, at: 0 }; token = await fetchToken(true); continue; }
     if (r.status === 404 || r.status === 204) return null;
-    if (!r.ok) throw new UpstreamError(r.status);
+    if (!r.ok) throw new UpstreamError(r.status, viaOf(path));
     const buf = Buffer.from(await r.arrayBuffer());
     return buf.length && buf.length <= 8 * 1024 * 1024 ? buf : null;
   }
@@ -225,11 +227,19 @@ export async function normFit(raw) {
 
 // ── resources ───────────────────────────────────────────────────────────────
 async function dayRecord(date) {
+  // One flaky Garmin service must not sink the whole sync: a 5xx on one of the three is skipped (that field stays empty for the
+  // day and is retried by the app's 2-day overlap). Auth / rate-limit problems and "all three failed" still surface.
+  let firstErr = null, failed = 0;
+  const soft = p => garminGet(p).catch(e => {
+    if (e instanceof UpstreamError && ![0, 401, 403, 429].includes(e.status)) { failed++; firstErr = firstErr || e; return null; }
+    throw e;
+  });
   const [sleep, hrv, summary] = await Promise.all([
-    garminGet('/sleep-service/sleep/dailySleep?date=' + date),
-    garminGet('/hrv-service/hrv/' + date),
-    garminGet('/usersummary-service/usersummary/daily?calendarDate=' + date),
+    soft('/sleep-service/sleep/dailySleep?date=' + date),
+    soft('/hrv-service/hrv/' + date),
+    soft('/usersummary-service/usersummary/daily?calendarDate=' + date),
   ]);
+  if (failed === 3) throw firstErr;
   return { date, ...normSleep(sleep), ...normHrv(hrv), ...normSummary(summary) };
 }
 
@@ -332,7 +342,7 @@ export default async function handler(req) {
       if (e.status === 0) return json(500, { ok: false, error: 'not configured' }, cors);
       if (e.status === 401 || e.status === 403) return json(502, { ok: false, error: 'garmin key rejected or expired' }, cors);
       if (e.status === 429) return json(429, { ok: false, error: 'garmin rate limited' }, cors);
-      return json(502, { ok: false, error: 'garmin unavailable' }, cors);
+      return json(502, { ok: false, error: 'garmin unavailable', upstream: e.status, via: e.via }, cors);
     }
     return json(500, { ok: false, error: 'server error' }, cors);
   }

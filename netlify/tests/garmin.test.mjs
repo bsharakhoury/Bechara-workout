@@ -103,6 +103,18 @@ test('activities: strength activity normalised, grams→kg, ms→s, zones kept',
   assert.deepEqual(a.sets, [{ category: 'SQUAT', subCategory: 'GOBLET_SQUAT', reps: 30, sets: 3, volumeKg: 480, maxWeightKg: 16, durationSec: 150 }]);
 });
 
+test('one failing Garmin service does not sink the day; all failing reports which status and service', async () => {
+  mockFetch([tokenRoute, [/dailySleep\?/, () => ok(SLEEP)], [/hrv-service\/hrv\/\d/, () => new Response('boom', { status: 503 })], [/usersummary\/daily\?/, () => ok(SUMMARY)]]);
+  let r = await handler(req('resource=day&date=2026-11-30'));
+  assert.equal(r.status, 200); const d = (await r.json()).data; assert.ok(d.sleepHrs != null || d.sleepScore != null || d.restingHr != null);
+  mockFetch([tokenRoute, [/dailySleep\?/, () => new Response('x', { status: 500 })], [/hrv-service\/hrv\/\d/, () => new Response('x', { status: 503 })], [/usersummary\/daily\?/, () => new Response('x', { status: 500 })]]);
+  r = await handler(req('resource=day&date=2026-11-30'));
+  const b = await r.json(); assert.equal(r.status, 502); assert.equal(b.error, 'garmin unavailable'); assert.equal(b.upstream, 500); assert.equal(typeof b.via, 'string');
+  assert.ok(!JSON.stringify(b).includes('2026-11-30'));
+  mockFetch([tokenRoute, [/dailySleep\?/, () => new Response('x', { status: 401 })], [/hrv-service/, () => ok(HRV)], [/usersummary/, () => ok(SUMMARY)]]);
+  r = await handler(req('resource=day&date=2026-11-30')); assert.equal(r.status, 502); assert.equal((await r.json()).error, 'garmin key rejected or expired');
+});
+
 test('distance (metres) and elevation are carried for runs and rides', async () => {
   mockFetch([tokenRoute, [/activities\/search\/activities/, () => ok([{ activityId: 77, activityType: { typeKey: 'running' }, startTimeLocal: '2026-11-30 06:10:00', duration: 1710.4, distance: 5203.7, elevationGain: 41.2, averageHR: 152 }])]]);
   const r = await handler(req('resource=activities&from=2026-11-30&to=2026-11-30'));
