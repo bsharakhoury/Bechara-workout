@@ -289,6 +289,16 @@ async function handle(url) {
   const p = Object.fromEntries(url.searchParams);
   const resource = p.resource;
 
+  // Connection diagnostics (passphrase-gated like everything else). Tells apart "Garmin dislikes this KEY" from "Garmin dislikes THIS SERVER":
+  // the same token request is sent with a deliberately invalid key and with the real one. Only statuses and key SHAPE are returned, never the key.
+  if (resource === 'diag') {
+    const key = (process.env.GARMIN_API_KEY || '').trim();
+    const ask = async k => { try { const r = await fetch(TOKEN_URL, { method: 'POST', headers: { Authorization: 'ApiKey ' + k }, signal: AbortSignal.timeout(8000) }); return r.status; } catch { return 'network error'; } };
+    const [fake, real] = await Promise.all([ask('invalid-probe-key'), key ? ask(key) : Promise.resolve('no key set')]);
+    let egress = null; try { egress = (await (await fetch('https://api.ipify.org', { signal: AbortSignal.timeout(4000) })).text()).trim().slice(0, 45); } catch {}
+    return json(200, { ok: true, fakeKeyStatus: fake, realKeyStatus: real, keyShape: { length: key.length, startsWithGCDC: key.startsWith('GCDC_'), hasSpace: /\s/.test(key) }, serverRegion: process.env.AWS_REGION || null, serverIp: egress, at: new Date().toISOString() });
+  }
+
   if (p.probe === '1') {
     const r = await probe(resource, p);
     if (!r) return json(400, { ok: false, error: 'unknown resource' });

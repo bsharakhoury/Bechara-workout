@@ -689,7 +689,7 @@ function guessMuscle(name){for(const[r,m]of MUSCLE_GUESS)if(r.test(name))return 
 
 // ─── V12 ADDITIONS — plates, warm-up, 1RM, tonnage, readiness, cues, status ──
 const APP_VERSION='V17';
-const APP_BUILD='2026-12-04c';
+const APP_BUILD='2026-12-04d';
 const DEFAULT_PLATES=[25,20,15,10,5,2.5,1.25]; // kg per side, standard Olympic set
 const DEFAULT_BAR=20;
 const UNI_RX=/single-leg|single-arm|bulgarian|unilateral|per leg|per arm|each side|split squat/i;
@@ -5170,7 +5170,7 @@ function garminSettingsHTML(prof){
     <div class="field"><label>Netlify site URL <span style="font-weight:400;text-transform:none;">— only if this copy isn't served from Netlify</span></label><input type="text" id="g-base" value="${esc(prof.garminBase||'')}" placeholder="https://yoursite.netlify.app"></div>
     <div class="field"><label>Garmin key expires</label><input type="date" id="g-exp" value="${esc(prof.garminKeyExpires||'')}"></div>
     <div class="field"><label>Status</label><select id="g-on"><option value="1" ${prof.garminEnabled?'selected':''}>Connected — sync automatically</option><option value="0" ${prof.garminEnabled?'':'selected'}>Off</option></select></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-y btn-sm" onclick="saveGarminSettings()">Save</button><button class="btn btn-ghost btn-sm" onclick="saveGarminSettings(true)">Save + Sync now</button><button class="btn btn-red btn-sm" onclick="garminDisconnect()">Disconnect &amp; clear data</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="btn btn-y btn-sm" onclick="saveGarminSettings()">Save</button><button class="btn btn-ghost btn-sm" onclick="saveGarminSettings(true)">Save + Sync now</button><button class="btn btn-ghost btn-sm" onclick="garminDiag()">Test connection</button><button class="btn btn-red btn-sm" onclick="garminDisconnect()">Disconnect &amp; clear data</button></div>
     <div id="garmin-status" style="margin-top:8px;"></div>
     ${exp!=null&&exp<=14?`<div class="taper-banner" style="margin-top:8px;">Your Garmin key ${exp<0?'has expired':'expires in '+exp+' day'+(exp===1?'':'s')} — create a new one at connect.garmin.com/app/settings/personalApiToken and replace GARMIN_API_KEY in Netlify.</div>`:''}
   </div>`;
@@ -5191,6 +5191,23 @@ function saveGarminSettings(sync){
   p.garminEnabled=document.getElementById('g-on').value==='1';
   pSave(p);renderGarminStatus();toast('✓ Garmin settings saved');
   if(sync)garminSync(true);
+}
+async function garminDiag(){
+  toast('Testing the Garmin connection…');
+  let j=null,err='';
+  try{j=await garminCall('resource=diag');}catch(e){err=e.message;}
+  let msg;
+  if(!j||j.ok===false)msg='Could not reach the function: '+(err||(j&&j.error)||'no answer')+'. Check the passphrase and the Netlify site URL.';
+  else{
+    const f=j.fakeKeyStatus,r=j.realKeyStatus;
+    const verdict=r===200?'✓ The key works. Tap Sync now.'
+      :r===401||r===403?'Garmin rejects the key: it is wrong, revoked, or the OLD key is still in Netlify (redeploy after changing it).'
+      :(f>=500||f==='network error')?'Garmin fails even for a fake key from this server: the problem is Garmin\'s token service (or it blocks this server), not your key.'
+      :f===401&&r>=500?'Garmin answers a fake key normally but errors on your real key: a fault on Garmin\'s side tied to this key/account.'
+      :r==='no key set'?'No GARMIN_API_KEY is set in Netlify.':'Unclear — send this to Claude.';
+    msg=verdict+'\n\nfake key → '+f+'\nyour key → '+r+'\nkey shape: '+j.keyShape.length+' chars, starts GCDC_: '+(j.keyShape.startsWithGCDC?'yes':'NO')+(j.keyShape.hasSpace?', CONTAINS A SPACE':'')+'\nserver: '+(j.serverRegion||'?')+' · '+(j.serverIp||'?')+'\n'+j.at;
+  }
+  alert(msg);
 }
 function garminDisconnect(){
   if(!confirm('Remove all Garmin data from this phone and disconnect? Your own workouts and recovery entries are not touched.'))return;

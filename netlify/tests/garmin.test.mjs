@@ -126,6 +126,14 @@ test('token service: a transient 500 is retried; a persistent 500 reports Garmin
   assert.ok(!JSON.stringify(b).includes(process.env.GARMIN_API_KEY));
 });
 
+test('diag: reports statuses and key shape only, never the key', async () => {
+  mockFetch([[/personal-api-key\/token/, (u, o) => new Response('', { status: /invalid-probe/.test(o.headers.Authorization) ? 401 : 500 })], [/ipify/, () => new Response('203.0.113.9', { status: 200 })]]);
+  const r = await handler(req('resource=diag')); const b = await r.json();
+  assert.equal(b.fakeKeyStatus, 401); assert.equal(b.realKeyStatus, 500); assert.equal(b.keyShape.length, process.env.GARMIN_API_KEY.length);
+  assert.ok(!JSON.stringify(b).includes(process.env.GARMIN_API_KEY));
+  assert.equal((await handler(req('resource=diag', {}))).status, 401);
+});
+
 test('distance (metres) and elevation are carried for runs and rides', async () => {
   mockFetch([tokenRoute, [/activities\/search\/activities/, () => ok([{ activityId: 77, activityType: { typeKey: 'running' }, startTimeLocal: '2026-11-30 06:10:00', duration: 1710.4, distance: 5203.7, elevationGain: 41.2, averageHR: 152 }])]]);
   const r = await handler(req('resource=activities&from=2026-11-30&to=2026-11-30'));
