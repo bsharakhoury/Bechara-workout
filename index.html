@@ -689,7 +689,7 @@ function guessMuscle(name){for(const[r,m]of MUSCLE_GUESS)if(r.test(name))return 
 
 // ─── V12 ADDITIONS — plates, warm-up, 1RM, tonnage, readiness, cues, status ──
 const APP_VERSION='V17';
-const APP_BUILD='2026-12-04a';
+const APP_BUILD='2026-12-04b';
 const DEFAULT_PLATES=[25,20,15,10,5,2.5,1.25]; // kg per side, standard Olympic set
 const DEFAULT_BAR=20;
 const UNI_RX=/single-leg|single-arm|bulgarian|unilateral|per leg|per arm|each side|split squat/i;
@@ -4837,19 +4837,22 @@ async function garminSync(manual){
   const st=garminLoad(),today=todayStr();
   const from=st.lastSyncDate?addDays(st.lastSyncDate,-2):addDays(today,-14); // last 2 days are re-pulled: Garmin finalises them late
   try{
+    let okSteps=0,dayFail=false;const bad=[];
+    const soft=e=>{if(e.status===401||e.status===429)throw e;bad.push(e.message||'failed');};   // wrong passphrase / rate limit still stop everything
     for(let d=from;d<=today;d=addDays(d,7)){
       const to=addDays(d,6)>today?today:addDays(d,6);
-      const r=await garminCall('resource=range&from='+d+'&to='+to);
-      (r.data||[]).forEach(x=>{if(x&&x.date)st.days[x.date]=garminMerge(st.days[x.date],x);});
+      try{const r=await garminCall('resource=range&from='+d+'&to='+to);okSteps++;
+        (r.data||[]).forEach(x=>{if(x&&x.date)st.days[x.date]=garminMerge(st.days[x.date],x);});}catch(e){soft(e);dayFail=true;}
     }
-    const ra=await garminCall('resource=activities&from='+addDays(from,-1)+'&to='+today);
-    (ra.data||[]).forEach(a=>{if(a&&a.id)st.activities[a.id]=Object.assign({},st.activities[a.id]||{},a);});
+    try{const ra=await garminCall('resource=activities&from='+addDays(from,-1)+'&to='+today);okSteps++;
+      (ra.data||[]).forEach(a=>{if(a&&a.id)st.activities[a.id]=Object.assign({},st.activities[a.id]||{},a);});}catch(e){soft(e);}
+    if(!okSteps)throw new Error(bad[0]||'failed');
     try{const rv=await garminCall('resource=vo2&from='+addDays(today,-30)+'&to='+today);(rv.data||[]).forEach(x=>{if(x.date&&x.vo2max!=null)st.vo2[x.date]=x.vo2max;});}catch(e){}
-    st.lastSync=Date.now();st.lastSyncDate=today;st.status='ok';st.error='';
+    st.lastSync=Date.now();if(!dayFail)st.lastSyncDate=today;st.status='ok';st.error=bad.length?'part skipped — '+bad[0]:'';
     garminSave(st);
     try{garminAttachAll();await garminImportNew();}catch(e){}
     garminAfterSync();
-    if(manual)toast('✓ Garmin synced');
+    if(manual)toast(bad.length?'⚠ Garmin synced, part skipped: '+bad[0]:'✓ Garmin synced');
   }catch(e){
     st.status='error';st.error=e.status===401?'Wrong passphrase':(e.message||'failed');garminSave(st);
     if(manual)toast('Garmin sync failed: '+st.error);
@@ -5177,6 +5180,7 @@ function renderGarminStatus(){
   const st=garminLoad(),n=Object.keys(st.days).length,a=Object.keys(st.activities).length;
   const dot=c=>`<span class="status-dot" style="background:${c};"></span>`;
   let line=!garminOn()?dot('var(--text3)')+'Not connected':st.status==='error'?dot('var(--red)')+'Last sync failed: '+esc(st.error||'error'):st.lastSync?dot('var(--green)')+'Synced '+new Date(st.lastSync).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):dot('var(--amber)')+'Connected — not synced yet';
+  if(garminOn()&&st.status==='ok'&&st.error)line+='<br><span style="color:var(--amber);">'+esc(st.error)+'</span>';
   el.innerHTML=`<div class="status-line">${line}</div><div style="font-size:10px;color:var(--text3);">${n} day${n===1?'':'s'} · ${a} activit${a===1?'y':'ies'} stored on this phone</div>`;
 }
 function saveGarminSettings(sync){
