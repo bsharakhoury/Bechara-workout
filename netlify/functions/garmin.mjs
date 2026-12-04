@@ -51,15 +51,33 @@ async function mapLimit(items, limit, fn) {
 
 // ── Garmin access ───────────────────────────────────────────────────────────
 // `via` is only the Garmin service name (e.g. 'sleep-service'): safe to show, carries no key, date or value
-class UpstreamError extends Error { constructor(status, via) { super('upstream'); this.status = status; this.via = via || null; } }
+class UpstreamError extends Error { constructor(status, via, detail) { super('upstream'); this.status = status; this.via = via || null; this.detail = detail || null; } }
 const viaOf = path => (/^\/([\w-]+)/.exec(path) || [])[1] || null;
 
-async function fetchToken(force = false) {
-  if (!force && tokenCache.token && Date.now() - tokenCache.at < TOKEN_TTL_MS) return tokenCache.token;
-  const key = process.env.GARMIN_API_KEY;
+// One token request at a time: a cold start used to fire a dozen in parallel (3 services x several days at once), which is exactly
+// the kind of burst a token service rate-limits. Everyone waiting shares the one in flight.
+let tokenInflight = null;
+function fetchToken(force = false) {
+  if (!force && tokenCache.token && Date.now() - tokenCache.at < TOKEN_TTL_MS) return Promise.resolve(tokenCache.token);
+  if (!tokenInflight) tokenInflight = requestToken().finally(() => { tokenInflight = null; });
+  return tokenInflight;
+}
+async function requestToken() {
+  const key = (process.env.GARMIN_API_KEY || '').trim();
   if (!key) throw new UpstreamError(0);
-  const r = await fetch(TOKEN_URL, { method: 'POST', headers: { Authorization: 'ApiKey ' + key } });
-  if (!r.ok) throw new UpstreamError(r.status, 'token');
+  // Garmin's token service is occasionally flaky: retry 5xx / network errors twice, briefly, before giving up
+  let r = null, lastErr = null;
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise(res => setTimeout(res, i === 1 ? 300 : 900));
+    try { r = await fetch(TOKEN_URL, { method: 'POST', headers: { Authorization: 'ApiKey ' + key } }); lastErr = null; } catch (e) { r = null; lastErr = e; continue; }
+    if (r.status < 500) break;
+  }
+  if (!r) throw new UpstreamError(503, 'token', 'network error reaching Garmin');
+  if (!r.ok) {
+    // Garmin's own words (never the key): shown so a failure can be diagnosed
+    let body = ''; try { body = (await r.text()).replace(key, '[key]').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 160); } catch {}
+    throw new UpstreamError(r.status, 'token', body);
+  }
   let t = (await r.text()).trim();
   if (t.startsWith('{')) { try { const o = JSON.parse(t); t = o.accessToken || o.access_token || o.token || ''; } catch { t = ''; } }
   if (!t) throw new UpstreamError(502);
@@ -342,7 +360,7 @@ export default async function handler(req) {
       if (e.status === 0) return json(500, { ok: false, error: 'not configured' }, cors);
       if (e.status === 401 || e.status === 403) return json(502, { ok: false, error: 'garmin key rejected or expired' }, cors);
       if (e.status === 429) return json(429, { ok: false, error: 'garmin rate limited' }, cors);
-      return json(502, { ok: false, error: 'garmin unavailable', upstream: e.status, via: e.via }, cors);
+      return json(502, { ok: false, error: 'garmin unavailable', upstream: e.status, via: e.via, detail: e.detail || undefined }, cors);
     }
     return json(500, { ok: false, error: 'server error' }, cors);
   }

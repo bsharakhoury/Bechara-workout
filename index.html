@@ -689,7 +689,7 @@ function guessMuscle(name){for(const[r,m]of MUSCLE_GUESS)if(r.test(name))return 
 
 // ─── V12 ADDITIONS — plates, warm-up, 1RM, tonnage, readiness, cues, status ──
 const APP_VERSION='V17';
-const APP_BUILD='2026-12-04b';
+const APP_BUILD='2026-12-04c';
 const DEFAULT_PLATES=[25,20,15,10,5,2.5,1.25]; // kg per side, standard Olympic set
 const DEFAULT_BAR=20;
 const UNI_RX=/single-leg|single-arm|bulgarian|unilateral|per leg|per arm|each side|split squat/i;
@@ -4822,7 +4822,7 @@ const garminBase=()=>(pLoad().garminBase||'').trim().replace(/\/+$/,'');
 async function garminCall(qs){
   const r=await fetch(garminBase()+'/api/garmin?'+qs,{headers:{'x-app-passphrase':pLoad().garminPass||''},cache:'no-store'});
   let j=null;try{j=await r.json();}catch(e){}
-  if(!r.ok||!j||j.ok===false){const err=new Error(((j&&j.error)||('HTTP '+r.status))+(j&&j.upstream?' (Garmin HTTP '+j.upstream+(j.via?' · '+j.via:'')+')':''));err.status=r.status;throw err;}
+  if(!r.ok||!j||j.ok===false){const err=new Error(((j&&j.error)||('HTTP '+r.status))+(j&&j.upstream?' (Garmin HTTP '+j.upstream+(j.via?' · '+j.via:'')+(j.detail?' · “'+j.detail+'”':'')+')':''));err.status=r.status;throw err;}
   return j;
 }
 function garminMerge(old,nw){ // only non-null fields overwrite, so a later partial pull never erases a value

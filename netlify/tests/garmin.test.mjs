@@ -115,6 +115,17 @@ test('one failing Garmin service does not sink the day; all failing reports whic
   r = await handler(req('resource=day&date=2026-11-30')); assert.equal(r.status, 502); assert.equal((await r.json()).error, 'garmin key rejected or expired');
 });
 
+test('token service: a transient 500 is retried; a persistent 500 reports Garmin\'s own words, never the key', async () => {
+  let n = 0;
+  mockFetch([[/personal-api-key\/token/, () => (++n < 3 ? new Response('temporary failure', { status: 500 }) : new Response('eyJ.fake.jwt', { status: 200 }))], [/dailySleep\?/, () => ok(SLEEP)], [/hrv-service/, () => ok(HRV)], [/usersummary/, () => ok(SUMMARY)]]);
+  const fresh = async () => (await import('../functions/garmin.mjs?x=' + Math.random())).default;   // new module = empty token cache
+  let r = await (await fresh())(req('resource=day&date=2026-11-30')); assert.equal(r.status, 200); assert.equal(n, 3);
+  mockFetch([[/personal-api-key\/token/, () => new Response('Internal error for key ' + process.env.GARMIN_API_KEY, { status: 500 })]]);
+  r = await (await fresh())(req('resource=day&date=2026-11-30'));
+  const b = await r.json(); assert.equal(b.upstream, 500); assert.equal(b.via, 'token'); assert.match(b.detail, /Internal error/);
+  assert.ok(!JSON.stringify(b).includes(process.env.GARMIN_API_KEY));
+});
+
 test('distance (metres) and elevation are carried for runs and rides', async () => {
   mockFetch([tokenRoute, [/activities\/search\/activities/, () => ok([{ activityId: 77, activityType: { typeKey: 'running' }, startTimeLocal: '2026-11-30 06:10:00', duration: 1710.4, distance: 5203.7, elevationGain: 41.2, averageHR: 152 }])]]);
   const r = await handler(req('resource=activities&from=2026-11-30&to=2026-11-30'));
